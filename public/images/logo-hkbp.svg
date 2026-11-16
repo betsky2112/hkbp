@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Logo Identitas HKBP Naposobulung">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="50%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#92400E" />
+    </linearGradient>
+    <linearGradient id="navyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+  </defs>
+  <!-- Outer Gold Ring -->
+  <circle cx="120" cy="120" r="112" fill="url(#navyGrad)" stroke="url(#goldGrad)" stroke-width="5" />
+  <circle cx="120" cy="120" r="100" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7" />
+  <!-- Top Bethlehem Star -->
+  <path d="M120 26 L124 38 L136 42 L124 46 L120 58 L116 46 L104 42 L116 38 Z" fill="#FDE68A" />
+  <!-- Shield Crest -->
+  <path d="M74 70 H166 V125 C166 162 120 188 120 188 C120 188 74 162 74 125 Z" fill="#172554" stroke="url(#goldGrad)" stroke-width="3" />
+  <!-- Cross -->
+  <rect x="114" y="82" width="12" height="80" rx="2" fill="url(#goldGrad)" />
+  <rect x="90" y="104" width="60" height="12" rx="2" fill="url(#goldGrad)" />
+  <!-- Open Bible Accent at Cross Base -->
+  <path d="M92 150 Q106 144 120 152 Q134 144 148 150 V165 Q134 159 120 167 Q106 159 92 165 Z" fill="#FFFBEB" opacity="0.92" />
+  <!-- Banner Text -->
+  <text x="120" y="210" text-anchor="middle" fill="#FDE68A" font-family="Georgia, serif" font-size="16" font-weight="700" letter-spacing="4">HKBP</text>
+</svg>

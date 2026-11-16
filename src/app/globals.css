@@ -1,0 +1,115 @@
+/* Sacred Simple Christmas — Tailwind CSS v3 */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #fffdf9;
+    color: #0f172a;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+.paper-surface {
+  background-color: #fffdf9;
+  background-image: radial-gradient(
+    rgba(217, 119, 6, 0.045) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+.parchment-card {
+  background: radial-gradient(
+      circle at top right,
+      rgba(253, 230, 138, 0.18),
+      transparent 55%
+    ),
+    #fffdf9;
+}
+
+.tabular-nums-account {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes christmas-snow {
+  0% {
+    transform: translate3d(0, -10%, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(14px, 105vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes gold-shimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes audio-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-gold-shimmer {
+  animation: gold-shimmer 3.8s ease-in-out infinite;
+}
+
+.animate-audio-bar-1 {
+  animation: audio-bar 0.85s ease-in-out infinite;
+}
+
+.animate-audio-bar-2 {
+  animation: audio-bar 0.65s ease-in-out 0.2s infinite;
+}
+
+.animate-audio-bar-3 {
+  animation: audio-bar 0.95s ease-in-out 0.35s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-gold-shimmer,
+  .animate-audio-bar-1,
+  .animate-audio-bar-2,
+  .animate-audio-bar-3,
+  .christmas-snowflake {
+    animation: none !important;
+  }
+}
