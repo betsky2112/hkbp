@@ -1,5 +1,7 @@
-import React from 'react';
-import { MapPin } from 'lucide-react';
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { Heart, MapPin, Sparkles } from 'lucide-react';
 import type { WishEntry } from '~types/natal';
 
 export interface WishCardProps {
@@ -29,11 +31,79 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+function getSeedReaction(id: string, salt: number): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i) + salt) % 17;
+  }
+  return Math.max(2, Math.abs(hash) + 2);
+}
+
 /**
- * Memoized guestbook entry card displaying sender identity, domisili, RSVP badge, and blessing.
+ * Memoized guestbook entry card with sender identity, domisili, RSVP badge,
+ * and interactive "Amin 🙏" and "Kasih ❤️" community reactions.
  */
 export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
   const isAttending = wish.attendance === 'hadir';
+
+  const [aminCount, setAminCount] = useState<number>(() => getSeedReaction(wish.id, 7));
+  const [hasSaidAmin, setHasSaidAmin] = useState(false);
+
+  const [loveCount, setLoveCount] = useState<number>(() => getSeedReaction(wish.id, 13));
+  const [hasLoved, setHasLoved] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem(`nhkbp_reaction_${wish.id}`);
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored) as { amin?: boolean; love?: boolean };
+          if (parsed.amin) {
+            setHasSaidAmin(true);
+            setAminCount((prev) => prev + 1);
+          }
+          if (parsed.love) {
+            setHasLoved(true);
+            setLoveCount((prev) => prev + 1);
+          }
+        } catch {
+          // ignore corrupted localstorage
+        }
+      }
+    }
+  }, [wish.id]);
+
+  const handleToggleAmin = useCallback((): void => {
+    if (hasSaidAmin) {
+      return;
+    }
+    setHasSaidAmin(true);
+    setAminCount((c) => c + 1);
+
+    if (typeof window !== 'undefined') {
+      const key = `nhkbp_reaction_${wish.id}`;
+      const existing = window.localStorage.getItem(key);
+      const parsed = existing ? (JSON.parse(existing) as Record<string, boolean>) : {};
+      parsed.amin = true;
+      window.localStorage.setItem(key, JSON.stringify(parsed));
+    }
+  }, [hasSaidAmin, wish.id]);
+
+  const handleToggleLove = useCallback((): void => {
+    if (hasLoved) {
+      return;
+    }
+    setHasLoved(true);
+    setLoveCount((c) => c + 1);
+
+    if (typeof window !== 'undefined') {
+      const key = `nhkbp_reaction_${wish.id}`;
+      const existing = window.localStorage.getItem(key);
+      const parsed = existing ? (JSON.parse(existing) as Record<string, boolean>) : {};
+      parsed.love = true;
+      window.localStorage.setItem(key, JSON.stringify(parsed));
+    }
+  }, [hasLoved, wish.id]);
 
   return (
     <article className="rounded-2xl border border-amber-200/90 bg-white p-4 shadow-sm transition-colors duration-200 hover:border-amber-400 sm:p-5">
@@ -72,6 +142,39 @@ export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
       <p className="mt-3 border-l-2 border-amber-300/80 pl-3 text-base leading-relaxed text-slate-800">
         {wish.message}
       </p>
+
+      {/* Community Reactions Footer */}
+      <div className="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+        <button
+          type="button"
+          onClick={handleToggleAmin}
+          aria-label={hasSaidAmin ? 'Sudah mengaminkan doa ini' : 'Aminkan doa ini'}
+          className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            hasSaidAmin
+              ? 'border border-amber-400 bg-amber-100 text-amber-950 font-bold'
+              : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-300 hover:bg-amber-50/70'
+          }`}
+        >
+          <Sparkles className={`h-3.5 w-3.5 ${hasSaidAmin ? 'text-amber-600' : 'text-slate-400'}`} />
+          <span>Amin</span>
+          <span className="font-bold tabular-nums">({aminCount})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleToggleLove}
+          aria-label={hasLoved ? 'Sudah memberi tanda kasih' : 'Beri tanda kasih'}
+          className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson ${
+            hasLoved
+              ? 'border border-rose-300 bg-rose-50 text-crimson font-bold'
+              : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-rose-300 hover:bg-rose-50/70'
+          }`}
+        >
+          <Heart className={`h-3.5 w-3.5 ${hasLoved ? 'fill-crimson text-crimson' : 'text-slate-400'}`} />
+          <span>Kasih</span>
+          <span className="font-bold tabular-nums">({loveCount})</span>
+        </button>
+      </div>
     </article>
   );
 });

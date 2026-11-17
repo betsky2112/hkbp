@@ -44,7 +44,7 @@ export interface CommitteeSection {
   id: string;
   name: string;
   coordinator: string;
-  members: string[];
+  members?: string[];
 }
 
 export interface CommitteeConfig {
@@ -66,9 +66,12 @@ export interface EndorsementConfig {
   topSubheading: string;
   middleHeading: string;
   stampImage: string;
+  ketuaBph?: Signatory;
   ketua: Signatory;
   sekretaris: Signatory;
-  paniroi: Signatory;
+  paniroi?: Signatory;
+  paniroiRemaja?: Signatory;
+  paniroiNaposo?: Signatory;
   pendeta: Signatory;
 }
 

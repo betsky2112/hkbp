@@ -54,7 +54,7 @@ export const EndorsementSection: React.FC<EndorsementSectionProps> = ({
             Lembar Pengesahan Digital
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Diketahui oleh Paniroi / Parinoi dan Pendeta / Uluan Huria {churchName}
+            Diketahui oleh Paniroi Remaja, Paniroi Naposo, dan Pendeta {churchName}
           </p>
         </div>
 
@@ -105,11 +105,34 @@ export const EndorsementSection: React.FC<EndorsementSectionProps> = ({
               </p>
             </div>
 
-            {/* Row 1: Strict 2-column grid */}
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-8">
-              <SignatureBlock signatory={endorsement.ketua} />
-              <SignatureBlock signatory={endorsement.sekretaris} />
-            </div>
+            {/* Row 1: Ketua BPH Naposo di kiri, Panitia (Ketua & Sekretaris) di kanan */}
+            {endorsement.ketuaBph ? (
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-12 sm:gap-6">
+                {/* Left: Ketua BPH Naposo (Gabriel Tampubolon) */}
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-300/40 bg-white/70 p-2.5 shadow-sm sm:col-span-5 sm:p-4">
+                  <p className="mb-2 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-xs">
+                    BPH Naposobulung
+                  </p>
+                  <SignatureBlock signatory={endorsement.ketuaBph} />
+                </div>
+
+                {/* Right: Panitia Pelaksana (Ketua & Sekretaris) */}
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-300/40 bg-white/70 p-2.5 shadow-sm sm:col-span-7 sm:p-4">
+                  <p className="mb-2 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-xs">
+                    Panitia Pelaksana
+                  </p>
+                  <div className="flex w-full flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4">
+                    <SignatureBlock signatory={endorsement.ketua} />
+                    <SignatureBlock signatory={endorsement.sekretaris} />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-8">
+                <SignatureBlock signatory={endorsement.ketua} />
+                <SignatureBlock signatory={endorsement.sekretaris} />
+              </div>
+            )}
 
             <div className="mt-7 border-t border-dashed border-amber-400/70 pt-5 text-center">
               <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-crimson sm:text-sm">
@@ -117,11 +140,34 @@ export const EndorsementSection: React.FC<EndorsementSectionProps> = ({
               </p>
             </div>
 
-            {/* Row 2: Strict 2-column grid */}
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-8">
-              <SignatureBlock signatory={endorsement.paniroi} />
-              <SignatureBlock signatory={endorsement.pendeta} />
-            </div>
+            {/* Row 2: TTD Pendeta di kiri, Paniroi Remaja & Paniroi Naposo di kanan */}
+            {endorsement.paniroiRemaja && endorsement.paniroiNaposo ? (
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-12 sm:gap-6">
+                {/* Left: Pendeta Resort */}
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-300/40 bg-white/70 p-2.5 shadow-sm sm:col-span-5 sm:p-4">
+                  <p className="mb-2 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-xs">
+                    Pendeta Resort
+                  </p>
+                  <SignatureBlock signatory={endorsement.pendeta} />
+                </div>
+
+                {/* Right: Paniroi Remaja & Paniroi Naposo */}
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-300/40 bg-white/70 p-2.5 shadow-sm sm:col-span-7 sm:p-4">
+                  <p className="mb-2 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-xs">
+                    Paniroi / Pembina
+                  </p>
+                  <div className="flex w-full flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4">
+                    <SignatureBlock signatory={endorsement.paniroiRemaja} />
+                    <SignatureBlock signatory={endorsement.paniroiNaposo} />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-8">
+                <SignatureBlock signatory={endorsement.pendeta} />
+                <SignatureBlock signatory={endorsement.paniroi ?? endorsement.ketua} />
+              </div>
+            )}
           </div>
         </div>
       </div>

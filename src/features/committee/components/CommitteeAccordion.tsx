@@ -15,6 +15,11 @@ export interface CommitteeAccordionProps {
 export const CommitteeAccordion: React.FC<CommitteeAccordionProps> = ({
   sections,
 }) => {
+  const hasAnyMembers = useMemo(
+    () => sections.some((sec) => sec.members && sec.members.length > 0),
+    [sections],
+  );
+
   const [openSectionIds, setOpenSectionIds] = useState<Record<string, boolean>>(
     () => {
       const firstId = sections[0]?.id;
@@ -45,6 +50,46 @@ export const CommitteeAccordion: React.FC<CommitteeAccordionProps> = ({
     }
     setOpenSectionIds(next);
   }, [allExpanded, sections]);
+
+  if (!hasAnyMembers) {
+    return (
+      <div className="mt-6 rounded-3xl border border-amber-300/70 bg-white p-4 shadow-card sm:p-6">
+        <div className="mb-4 border-b border-amber-100 pb-3 text-center sm:text-left">
+          <h3 className="font-serif text-lg font-bold text-primary">
+            Koordinator Seksi Kepanitiaan
+          </h3>
+          <p className="text-xs text-slate-500">
+            Penanggung jawab tiap bidang seksi pelayanan Natal Remaja &amp; Naposobulung
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {sections.map((section) => (
+            <div
+              key={section.id}
+              className="flex items-center gap-3.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 transition-colors hover:bg-amber-50/80"
+            >
+              <span
+                className="h-10 w-1.5 shrink-0 rounded-full bg-crimson"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-primary sm:text-base">
+                  {section.name}
+                </p>
+                <p className="text-xs text-slate-600 sm:text-sm">
+                  Koordinator:{' '}
+                  <strong className="font-semibold text-slate-900">
+                    {section.coordinator}
+                  </strong>
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-6 rounded-3xl border border-amber-300/70 bg-white p-4 shadow-card sm:p-6">
@@ -91,7 +136,10 @@ export const CommitteeAccordion: React.FC<CommitteeAccordionProps> = ({
                       {section.name}
                     </p>
                     <p className="text-xs text-slate-600 sm:text-sm">
-                      Koordinator: {section.coordinator} ({section.members.length} orang)
+                      Koordinator: {section.coordinator}
+                      {section.members && section.members.length > 0
+                        ? ` (${section.members.length} orang)`
+                        : ''}
                     </p>
                   </div>
                 </div>
@@ -112,7 +160,7 @@ export const CommitteeAccordion: React.FC<CommitteeAccordionProps> = ({
                     className="overflow-hidden"
                   >
                     <ul className="grid grid-cols-1 gap-2 border-t border-amber-200/60 bg-white px-4 py-3.5 text-sm text-slate-700 sm:grid-cols-2 sm:text-base">
-                      {section.members.map((person) => (
+                      {(section.members ?? []).map((person) => (
                         <li
                           key={person}
                           className="flex items-center gap-2.5 py-0.5"

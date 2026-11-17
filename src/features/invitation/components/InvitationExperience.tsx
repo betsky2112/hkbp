@@ -6,6 +6,7 @@ import type { NatalConfig, WishEntry } from '~types/natal';
 import {
   BethlehemStarMark,
   ChristmasSnowfall,
+  DeveloperCreditModal,
   SuspenseLoader,
   ToastBanner,
 } from '~components/ui';
@@ -13,6 +14,7 @@ import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { CoverGate } from './CoverGate';
 import { FloatingNav } from './FloatingNav';
 import { HeroSection } from './HeroSection';
+import { VirtualCandleCard } from './VirtualCandleCard';
 import {
   FloatingAudioPlayer,
   type AudioPlayerHandle,
@@ -48,6 +50,7 @@ export const InvitationExperience: React.FC<InvitationExperienceProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showCreditModal, setShowCreditModal] = useState(false);
   const audioRef = useRef<AudioPlayerHandle>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -102,7 +105,10 @@ export const InvitationExperience: React.FC<InvitationExperienceProps> = ({
               site={config.site}
               event={config.event}
               guestName={guestName}
+              helpdeskPhone={config.donation.whatsapp.phoneNumber}
             />
+
+            <VirtualCandleCard onNotify={notify} />
 
             <SuspenseLoader
               minHeightClass="min-h-[420px]"
@@ -166,9 +172,27 @@ export const InvitationExperience: React.FC<InvitationExperienceProps> = ({
               <p className="mt-7 text-sm text-amber-100/80">
                 &ldquo;Kemuliaan bagi Allah di tempat yang mahatinggi&rdquo; • Undangan Digital Resmi RNHKBP
               </p>
+
+              {/* Developer & Creative Media Team Appreciation Badge */}
+              <div className="mt-5 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowCreditModal(true)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-amber-300/35 bg-white/10 px-4 py-2 text-xs font-semibold text-amber-200 shadow-sm backdrop-blur-sm transition-colors duration-200 hover:border-amber-300 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                >
+                  <BethlehemStarMark className="h-4 w-4 scale-75" />
+                  <span>Dibuat dengan Kasih & Pelayanan • Apresiasi Tim Pengembang</span>
+                </button>
+              </div>
             </div>
           </footer>
         </div>
+
+        <DeveloperCreditModal
+          isOpen={showCreditModal}
+          churchName={config.site.churchName}
+          onClose={() => setShowCreditModal(false)}
+        />
 
         <FloatingAudioPlayer
           ref={audioRef}

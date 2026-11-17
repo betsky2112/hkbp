@@ -4,13 +4,21 @@ import React, { useMemo } from 'react';
 import Image from 'next/image';
 import {
   Calendar,
+  CalendarPlus,
   Clock,
+  Download,
   ExternalLink,
+  HelpCircle,
   MapPin,
   Shirt,
   Sparkles,
 } from 'lucide-react';
 import type { EventScheduleConfig, SiteConfig } from '~types/natal';
+import {
+  buildGoogleCalendarUrl,
+  buildHelpdeskWhatsAppUrl,
+  buildIcsCalendarDataUri,
+} from '@/lib/calendar';
 import {
   BethlehemStarMark,
   ChristmasSnowfall,
@@ -23,6 +31,7 @@ export interface HeroSectionProps {
   site: SiteConfig;
   event: EventScheduleConfig;
   guestName: string | null;
+  helpdeskPhone?: string;
 }
 
 /**
@@ -33,6 +42,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   site,
   event,
   guestName,
+  helpdeskPhone,
 }) => {
   const { countdown, mounted } = useCountdown(event.isoStartDate);
 
@@ -44,6 +54,38 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       { label: 'Detik', value: countdown.seconds },
     ],
     [countdown.days, countdown.hours, countdown.minutes, countdown.seconds],
+  );
+
+  const googleCalendarUrl = useMemo(
+    () =>
+      buildGoogleCalendarUrl({
+        title: `Perayaan Natal Remaja & Naposobulung ${site.churchName}`,
+        description: `${event.themeVerse} (${event.themeReference})\n\nTempat: ${event.venueName} - ${event.venueAddress}\nNuansa Busana: ${event.dressCode}`,
+        location: `${event.venueName}, ${event.venueAddress}`,
+        isoStartDate: event.isoStartDate,
+      }),
+    [event, site.churchName],
+  );
+
+  const icsCalendarUrl = useMemo(
+    () =>
+      buildIcsCalendarDataUri({
+        title: `Perayaan Natal Remaja & Naposobulung ${site.churchName}`,
+        description: `${event.themeVerse} (${event.themeReference})\nTempat: ${event.venueName}`,
+        location: `${event.venueName}, ${event.venueAddress}`,
+        isoStartDate: event.isoStartDate,
+      }),
+    [event, site.churchName],
+  );
+
+  const helpdeskWhatsAppUrl = useMemo(
+    () =>
+      buildHelpdeskWhatsAppUrl({
+        phone: helpdeskPhone || '081234567890',
+        churchName: site.churchName,
+        venueName: event.venueName,
+      }),
+    [event.venueName, helpdeskPhone, site.churchName],
   );
 
   return (
@@ -236,6 +278,38 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <span>Buka Lokasi di Google Maps</span>
             <ExternalLink className="h-4 w-4 opacity-85" />
           </a>
+
+          {/* Action Row: Google Calendar, iCal, and WhatsApp Helpdesk */}
+          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <a
+              href={googleCalendarUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300/80 bg-white/95 px-3 py-2 text-xs font-bold text-slate-900 shadow-sm transition-colors duration-200 hover:bg-amber-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm"
+            >
+              <CalendarPlus className="h-4 w-4 text-emerald-700" />
+              <span>Google Calendar</span>
+            </a>
+
+            <a
+              href={icsCalendarUrl}
+              download="Jadwal-Natal-HKBP-Sei-Rampah.ics"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300/80 bg-white/95 px-3 py-2 text-xs font-bold text-slate-900 shadow-sm transition-colors duration-200 hover:bg-amber-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm"
+            >
+              <Download className="h-4 w-4 text-primary" />
+              <span>iCal / Apple</span>
+            </a>
+
+            <a
+              href={helpdeskWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50/90 px-3 py-2 text-xs font-bold text-emerald-900 shadow-sm transition-colors duration-200 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:text-sm"
+            >
+              <HelpCircle className="h-4 w-4 text-emerald-700" />
+              <span>Tanya Panitia</span>
+            </a>
+          </div>
         </div>
       </div>
 

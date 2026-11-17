@@ -4,9 +4,11 @@ import { GET, POST } from '@/app/api/wishes/route';
 
 describe('natalConfig & /api/wishes route handlers', () => {
   it('provides valid required configuration fields for HKBP invitation', () => {
+    expect(natalConfig.endorsement.ketuaBph?.name).toBe('Gabriel Tampubolon');
     expect(natalConfig.endorsement.ketua.name).toBeTruthy();
     expect(natalConfig.endorsement.sekretaris.name).toBeTruthy();
-    expect(natalConfig.endorsement.paniroi.name).toBeTruthy();
+    expect(natalConfig.endorsement.paniroiRemaja?.name).toBeTruthy();
+    expect(natalConfig.endorsement.paniroiNaposo?.name).toBeTruthy();
     expect(natalConfig.endorsement.pendeta.name).toBeTruthy();
     expect(natalConfig.donation.accounts.length).toBeGreaterThanOrEqual(1);
     expect(Number.isNaN(Date.parse(natalConfig.event.isoStartDate))).toBe(false);

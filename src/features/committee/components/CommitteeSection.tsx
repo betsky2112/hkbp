@@ -62,7 +62,7 @@ export const CommitteeSection: React.FC<CommitteeSectionProps> = ({
             </p>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4">
+          <div className="mt-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 sm:gap-4">
             {committee.core.map((member, index) => (
               <CommitteeCoreCard
                 key={member.role}

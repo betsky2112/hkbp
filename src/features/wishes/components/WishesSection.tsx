@@ -1,12 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { MessageSquareHeart } from 'lucide-react';
-import type { WishEntry } from '~types/natal';
-import { UlosDivider } from '~components/ui';
+import type { AttendanceStatus, WishEntry } from '~types/natal';
+import { FestiveConfetti, UlosDivider } from '~components/ui';
 import { useWishes } from '../hooks/useWishes';
+import type { CreateWishPayload } from '../api/wishesApi';
 import { WishForm } from './WishForm';
 import { WishCard } from './WishCard';
+import { ThankYouWishModal } from './ThankYouWishModal';
 
 export interface WishesSectionProps {
   initialWishes: WishEntry[];
@@ -14,8 +16,14 @@ export interface WishesSectionProps {
   onNotify: (message: string) => void;
 }
 
+interface SubmittedWishState {
+  donorName: string;
+  attendance: AttendanceStatus;
+}
+
 /**
- * Interactive Christmas greetings, prayer notes, and Pangaranto homecoming RSVP section.
+ * Interactive Christmas greetings, prayer notes, and homecoming RSVP section
+ * with festive confetti celebrations and thank-you modal.
  */
 export const WishesSection: React.FC<WishesSectionProps> = ({
   initialWishes,
@@ -26,6 +34,28 @@ export const WishesSection: React.FC<WishesSectionProps> = ({
     initialWishes,
     onNotify,
   );
+
+  const [confettiActive, setConfettiActive] = useState(false);
+  const [thankYouState, setThankYouState] = useState<SubmittedWishState | null>(null);
+
+  const handleSubmit = useCallback(
+    async (payload: CreateWishPayload): Promise<boolean> => {
+      const ok = await submitWish(payload);
+      if (ok) {
+        setConfettiActive(true);
+        setThankYouState({
+          donorName: payload.name,
+          attendance: payload.attendance,
+        });
+      }
+      return ok;
+    },
+    [submitWish],
+  );
+
+  const handleCloseThankYou = useCallback((): void => {
+    setThankYouState(null);
+  }, []);
 
   return (
     <section
@@ -80,15 +110,41 @@ export const WishesSection: React.FC<WishesSectionProps> = ({
           defaultName={guestName ?? ''}
           isSubmitting={isSubmitting}
           errorText={errorText}
-          onSubmit={submitWish}
+          onSubmit={handleSubmit}
         />
 
         <div className="mt-6 space-y-3">
-          {wishes.map((wish) => (
-            <WishCard key={wish.id} wish={wish} />
-          ))}
+          {wishes.length > 0 ? (
+            wishes.map((wish) => <WishCard key={wish.id} wish={wish} />)
+          ) : (
+            <div className="rounded-2xl border border-dashed border-amber-300/80 bg-white/70 p-6 text-center text-slate-500">
+              <p className="text-sm font-medium text-slate-700">
+                Belum ada ucapan &amp; doa yang dikirimkan.
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Jadilah yang pertama menyampaikan ucapan selamat Natal &amp; konfirmasi kehadiran melalui formulir di atas!
+              </p>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Festive Confetti celebration on submit */}
+      <FestiveConfetti
+        active={confettiActive}
+        onComplete={() => setConfettiActive(false)}
+      />
+
+      {/* Thank You modal */}
+      {thankYouState && (
+        <ThankYouWishModal
+          isOpen={true}
+          donorName={thankYouState.donorName}
+          attendance={thankYouState.attendance}
+          churchName="HKBP Sei Rampah"
+          onClose={handleCloseThankYou}
+        />
+      )}
     </section>
   );
 };

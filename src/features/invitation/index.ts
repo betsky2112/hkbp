@@ -6,5 +6,6 @@ export {
   FloatingAudioPlayer,
   type AudioPlayerHandle,
 } from './components/FloatingAudioPlayer';
+export { VirtualCandleCard } from './components/VirtualCandleCard';
 export { useCountdown } from './hooks/useCountdown';
 export { useBodyScrollLock } from './hooks/useBodyScrollLock';
