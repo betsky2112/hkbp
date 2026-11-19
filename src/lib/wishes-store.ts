@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { natalConfig } from '@/data/natal-config';
 import type { AttendanceStatus, WishEntry } from '@/types/natal';
+import { getSupabaseClient } from '@/lib/supabase';
 
 export interface ValidatedWishInput {
   name: string;
@@ -18,6 +19,26 @@ export interface WishStats {
   total: number;
   hadirCount: number;
   belumBisaCount: number;
+}
+
+interface DbWishRow {
+  id: string;
+  name: string;
+  domisili: string;
+  attendance: string;
+  message: string;
+  created_at: string;
+}
+
+function mapDbRowToWish(row: DbWishRow): WishEntry {
+  return {
+    id: row.id,
+    name: row.name,
+    domisili: row.domisili,
+    attendance: row.attendance === 'hadir' ? 'hadir' : 'belum_bisa',
+    message: row.message,
+    createdAt: row.created_at,
+  };
 }
 
 const DEFAULT_STORE_PATH = path.join(process.cwd(), 'data', 'wishes.json');
@@ -90,13 +111,39 @@ function sortNewestFirst(entries: WishEntry[]): WishEntry[] {
 }
 
 /**
- * Loads wishes from local JSON file when available, falling back cleanly to seeded in-memory state.
+ * Loads wishes from Supabase PostgreSQL when configured, falling back cleanly
+ * to local JSON file or seeded in-memory state.
  */
 export async function getWishes(
   storePath: string = DEFAULT_STORE_PATH,
 ): Promise<WishEntry[]> {
-  if (storePath === DEFAULT_STORE_PATH && memoryCache !== null) {
-    return sortNewestFirst(memoryCache);
+  if (storePath === DEFAULT_STORE_PATH) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('wishes')
+          .select('id, name, domisili, attendance, message, created_at')
+          .order('created_at', { ascending: false })
+          .limit(MAX_STORED_WISHES);
+
+        if (!error && Array.isArray(data)) {
+          const mapped = data.map((item) => mapDbRowToWish(item as DbWishRow));
+          memoryCache = mapped;
+          return mapped;
+        }
+
+        if (error) {
+          console.warn('[wishes-store] Supabase getWishes error:', error.message);
+        }
+      } catch (err) {
+        console.warn('[wishes-store] Supabase query failed:', err);
+      }
+    }
+
+    if (memoryCache !== null) {
+      return sortNewestFirst(memoryCache);
+    }
   }
 
   try {
@@ -128,12 +175,42 @@ export async function getWishes(
 }
 
 /**
- * Appends a validated wish entry and persists it if the filesystem is writable.
+ * Appends a validated wish entry and persists it to Supabase PostgreSQL or local file.
  */
 export async function addWish(
   input: ValidatedWishInput,
   storePath: string = DEFAULT_STORE_PATH,
 ): Promise<WishEntry> {
+  if (storePath === DEFAULT_STORE_PATH) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('wishes')
+          .insert({
+            name: input.name,
+            domisili: input.domisili,
+            attendance: input.attendance,
+            message: input.message,
+          })
+          .select('id, name, domisili, attendance, message, created_at')
+          .single();
+
+        if (!error && data) {
+          const newEntry = mapDbRowToWish(data as DbWishRow);
+          memoryCache = null;
+          return newEntry;
+        }
+
+        if (error) {
+          console.warn('[wishes-store] Supabase addWish error:', error.message);
+        }
+      } catch (err) {
+        console.warn('[wishes-store] Supabase insert failed:', err);
+      }
+    }
+  }
+
   const existing = await getWishes(storePath);
   const newEntry: WishEntry = {
     id: `wish-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
