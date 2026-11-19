@@ -1,8 +1,6 @@
-import { ImageResponse } from 'next/server';
+import { ImageResponse } from 'next/og';
 import { natalConfig } from '@/data/natal-config';
 import { sanitizeGuestName } from '@/lib/formatters';
-
-export const runtime = 'edge';
 
 /**
  * Generates a festive crimson-and-navy 1200x630 OpenGraph invitation preview card for WhatsApp sharing.

@@ -9,9 +9,9 @@ import { InvitationExperience } from '~features/invitation';
 export const dynamic = 'force-dynamic';
 
 interface HomePageProps {
-  searchParams: {
+  searchParams: Promise<{
     to?: string | string[];
-  };
+  }>;
 }
 
 /**
@@ -21,7 +21,8 @@ interface HomePageProps {
 export async function generateMetadata({
   searchParams,
 }: HomePageProps): Promise<Metadata> {
-  const guestName = sanitizeGuestName(searchParams?.to);
+  const resolvedSearchParams = await searchParams;
+  const guestName = sanitizeGuestName(resolvedSearchParams?.to);
   const title = guestName
     ? `Kepada Yth. ${guestName} — ${natalConfig.site.ogTitlePrefix}`
     : `${natalConfig.site.ogTitlePrefix} | ${natalConfig.site.churchName}`;
@@ -63,7 +64,8 @@ export async function generateMetadata({
 export default async function HomePage({
   searchParams,
 }: HomePageProps): Promise<React.JSX.Element> {
-  const guestName = sanitizeGuestName(searchParams?.to);
+  const resolvedSearchParams = await searchParams;
+  const guestName = sanitizeGuestName(resolvedSearchParams?.to);
   const [initialWishes, initialCandleCount] = await Promise.all([
     getWishes(),
     getCandleCount(),
