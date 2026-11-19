@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import {
+  createRateLimitErrorResponse,
+  extractClientIp,
+  getWishesRateLimiter,
+  isHoneypotTriggered,
+} from '@/lib/rate-limit';
+import {
   addWish,
   getWishes,
   getWishStats,
@@ -26,9 +32,19 @@ export async function GET(): Promise<NextResponse> {
 }
 
 /**
- * POST /api/wishes — Validates and stores a new Christmas greeting & attendance confirmation.
+ * POST /api/wishes — Validates, checks anti-spam (rate limit + honeypot), and stores
+ * a new Christmas greeting & attendance confirmation.
  */
 export async function POST(request: Request): Promise<NextResponse> {
+  const clientIp = extractClientIp(request);
+  const rateLimit = getWishesRateLimiter().check(clientIp);
+  if (!rateLimit.allowed) {
+    return createRateLimitErrorResponse(
+      rateLimit,
+      'Terlalu banyak pengiriman ucapan dalam waktu singkat. Mohon tunggu 1 menit lalu coba lagi.',
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -36,6 +52,26 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json(
       { error: 'Format JSON tidak valid.' },
       { status: 400 },
+    );
+  }
+
+  // Silent anti-bot rejection: pretend success without writing anything to storage.
+  if (isHoneypotTriggered(body)) {
+    return NextResponse.json(
+      {
+        wish: {
+          id: 'wish-accepted',
+          name: 'Tamu Undangan',
+          domisili: '-',
+          attendance: 'belum_bisa',
+          message: 'Terima kasih atas ucapan Anda.',
+          createdAt: new Date().toISOString(),
+          aminCount: 0,
+          loveCount: 0,
+        },
+        stats: { total: 0, hadirCount: 0, belumBisaCount: 0 },
+      },
+      { status: 201 },
     );
   }
 

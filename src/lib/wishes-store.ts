@@ -3,6 +3,10 @@ import path from 'node:path';
 import { natalConfig } from '@/data/natal-config';
 import type { AttendanceStatus, WishEntry, WishReactionType } from '@/types/natal';
 import { getSupabaseClient } from '@/lib/supabase';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface ValidatedWishInput {
   name: string;
@@ -128,7 +132,7 @@ export async function getWishes(
   storePath: string = DEFAULT_STORE_PATH,
 ): Promise<WishEntry[]> {
   if (storePath === DEFAULT_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = getSupabaseAdminClient() ?? getSupabaseClient();
     if (supabase) {
       try {
         const { data, error } = await supabase
@@ -209,7 +213,7 @@ export async function addWish(
   storePath: string = DEFAULT_STORE_PATH,
 ): Promise<WishEntry> {
   if (storePath === DEFAULT_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = getSupabaseAdminClient() ?? getSupabaseClient();
     if (supabase) {
       try {
         const { data, error } = await supabase
@@ -220,7 +224,9 @@ export async function addWish(
             attendance: input.attendance,
             message: input.message,
           })
-          .select('id, name, domisili, attendance, message, created_at')
+          .select(
+            'id, name, domisili, attendance, message, amin_count, love_count, created_at',
+          )
           .single();
 
         if (!error && data) {
@@ -285,57 +291,31 @@ export async function incrementWishReaction(
   }
 
   if (storePath === DEFAULT_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = getSupabaseAdminClient() ?? getSupabaseClient();
     if (supabase) {
+      if (!UUID_REGEX.test(cleanId)) {
+        return null;
+      }
+
       try {
-        const { data: currentRow, error: selectError } = await supabase
-          .from('wishes')
-          .select(
-            'id, name, domisili, attendance, message, amin_count, love_count, created_at',
-          )
-          .eq('id', cleanId)
-          .single();
+        const { data, error } = await supabase.rpc('increment_wish_reaction', {
+          p_wish_id: cleanId,
+          p_reaction_type: reactionType,
+        });
 
-        if (!selectError && currentRow) {
-          const typedRow = currentRow as DbWishRow;
-          const nextAmin =
-            (typeof typedRow.amin_count === 'number' ? typedRow.amin_count : 0) +
-            (reactionType === 'amin' ? 1 : 0);
-          const nextLove =
-            (typeof typedRow.love_count === 'number' ? typedRow.love_count : 0) +
-            (reactionType === 'love' ? 1 : 0);
-
-          const updatePayload =
-            reactionType === 'amin'
-              ? { amin_count: nextAmin }
-              : { love_count: nextLove };
-
-          const { data: updatedRow, error: updateError } = await supabase
-            .from('wishes')
-            .update(updatePayload)
-            .eq('id', cleanId)
-            .select(
-              'id, name, domisili, attendance, message, amin_count, love_count, created_at',
-            )
-            .single();
-
-          if (!updateError && updatedRow) {
-            memoryCache = null;
-            return mapDbRowToWish(updatedRow as DbWishRow);
+        if (!error) {
+          const row = Array.isArray(data) ? data[0] : data;
+          if (!row) {
+            return null;
           }
-
-          if (updateError) {
-            console.warn(
-              '[wishes-store] Supabase update reaction error:',
-              updateError.message,
-            );
-          }
-        } else if (selectError) {
-          console.warn(
-            '[wishes-store] Supabase select reaction error:',
-            selectError.message,
-          );
+          memoryCache = null;
+          return mapDbRowToWish(row as DbWishRow);
         }
+
+        console.warn(
+          '[wishes-store] Supabase increment_wish_reaction RPC error:',
+          error.message,
+        );
       } catch (err) {
         console.warn('[wishes-store] Supabase incrementWishReaction failed:', err);
       }

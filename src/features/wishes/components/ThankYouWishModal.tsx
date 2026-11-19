@@ -29,7 +29,15 @@ export const ThankYouWishModal: React.FC<ThankYouWishModalProps> = ({
   }
 
   const isAttending = attendance === 'hadir';
-  const shareText = `Syalom! Saya telah menyampaikan doa & ucapan untuk Perayaan Natal Remaja dan Naposobulung ${churchName}. Mari hadir dan saling mendoakan! ✨`;
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const originFallback =
+    typeof window !== 'undefined' ? window.location.origin : '';
+  const invitationUrl = (configuredSiteUrl || originFallback).replace(/\/+$/, '');
+
+  const baseShareText = `Syalom! Saya telah menyampaikan doa & ucapan untuk Perayaan Natal Remaja dan Naposobulung ${churchName}. Mari hadir dan saling mendoakan! ✨`;
+  const shareText = invitationUrl
+    ? `${baseShareText}\n\nBuka undangan digital:\n${invitationUrl}`
+    : baseShareText;
   const waShareUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   return (

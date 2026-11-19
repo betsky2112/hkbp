@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { getSupabaseClient } from '@/lib/supabase';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 
 const DEFAULT_CANDLES_STORE_PATH = path.join(process.cwd(), 'data', 'candles.json');
 
@@ -18,7 +19,7 @@ export async function getCandleCount(
   storePath: string = DEFAULT_CANDLES_STORE_PATH,
 ): Promise<number> {
   if (storePath === DEFAULT_CANDLES_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = getSupabaseAdminClient() ?? getSupabaseClient();
     if (supabase) {
       try {
         const { count, error } = await supabase
@@ -71,7 +72,7 @@ export async function incrementCandleCount(
   storePath: string = DEFAULT_CANDLES_STORE_PATH,
 ): Promise<number> {
   if (storePath === DEFAULT_CANDLES_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = getSupabaseAdminClient() ?? getSupabaseClient();
     if (supabase) {
       try {
         const { error: insertError } = await supabase

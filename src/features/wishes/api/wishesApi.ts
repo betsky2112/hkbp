@@ -5,6 +5,7 @@ export interface CreateWishPayload {
   domisili: string;
   attendance: AttendanceStatus;
   message: string;
+  website?: string;
 }
 
 export interface WishStatsSummary {

@@ -153,6 +153,7 @@ export const InvitationExperience: React.FC<InvitationExperienceProps> = ({
               <LazyWishesSection
                 initialWishes={initialWishes}
                 guestName={guestName}
+                churchName={config.site.churchName}
                 onNotify={notify}
               />
             </SuspenseLoader>

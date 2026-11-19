@@ -25,16 +25,24 @@ export const WishForm: React.FC<WishFormProps> = ({
     const [domisili, setDomisili] = useState<string>('');
     const [attendance, setAttendance] = useState<AttendanceStatus>('belum_bisa');
     const [message, setMessage] = useState<string>('');
+    const [website, setWebsite] = useState<string>('');
 
     const handleSubmit = useCallback(
         async (e: React.FormEvent<HTMLFormElement>): Promise<void> => {
             e.preventDefault();
-            const ok = await onSubmit({ name, domisili, attendance, message });
+            const ok = await onSubmit({
+                name,
+                domisili,
+                attendance,
+                message,
+                website,
+            });
             if (ok) {
                 setMessage('');
+                setWebsite('');
             }
         },
-        [attendance, domisili, message, name, onSubmit],
+        [attendance, domisili, message, name, onSubmit, website],
     );
 
     return (
@@ -46,6 +54,23 @@ export const WishForm: React.FC<WishFormProps> = ({
                 className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-primary via-gold to-crimson"
                 aria-hidden="true"
             />
+
+            {/* Hidden anti-spam honeypot field */}
+            <div
+                className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                aria-hidden="true"
+            >
+                <label htmlFor="wish-website">Website</label>
+                <input
+                    id="wish-website"
+                    name="website"
+                    type="text"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                />
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>

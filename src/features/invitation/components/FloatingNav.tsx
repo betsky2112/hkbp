@@ -23,7 +23,7 @@ export interface FloatingNavProps {
 
 /**
  * Floating frosted-glass pill navigation bar spaced from top/side viewport edges (top-4 inset-x-4)
- * with IntersectionObserver active section highlighting and 44px touch targets.
+ * with IntersectionObserver + MutationObserver tracking so lazy-loaded sections are always observed.
  */
 export const FloatingNav: React.FC<FloatingNavProps> = ({ visible }) => {
   const [activeId, setActiveId] = useState<string>('hero');
@@ -33,25 +33,69 @@ export const FloatingNav: React.FC<FloatingNavProps> = ({ visible }) => {
       return;
     }
 
-    const observer = new IntersectionObserver(
+    const observedElements = new Set<Element>();
+    const intersectingIds = new Set<string>();
+    let mutationObserver: MutationObserver | null = null;
+
+    const intersectionObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setActiveId(entry.target.id);
+            intersectingIds.add(entry.target.id);
+          } else {
+            intersectingIds.delete(entry.target.id);
+          }
+        }
+
+        for (let i = NAV_LINKS.length - 1; i >= 0; i -= 1) {
+          const candidateId = NAV_LINKS[i].id;
+          if (intersectingIds.has(candidateId)) {
+            setActiveId(candidateId);
+            break;
           }
         }
       },
-      { rootMargin: '-35% 0px -55% 0px', threshold: 0.05 },
+      { rootMargin: '-30% 0px -55% 0px', threshold: 0 },
     );
 
-    for (const link of NAV_LINKS) {
-      const el = document.getElementById(link.id);
-      if (el) {
-        observer.observe(el);
+    const attachMissingTargets = (): void => {
+      for (const link of NAV_LINKS) {
+        const el = document.getElementById(link.id);
+        if (el && !observedElements.has(el)) {
+          intersectionObserver.observe(el);
+          observedElements.add(el);
+        }
       }
+
+      if (observedElements.size >= NAV_LINKS.length && mutationObserver) {
+        mutationObserver.disconnect();
+        mutationObserver = null;
+      }
+    };
+
+    attachMissingTargets();
+
+    if (
+      observedElements.size < NAV_LINKS.length &&
+      typeof MutationObserver !== 'undefined'
+    ) {
+      const observeRoot = document.querySelector('main') ?? document.body;
+      mutationObserver = new MutationObserver(() => {
+        attachMissingTargets();
+      });
+      mutationObserver.observe(observeRoot, {
+        childList: true,
+        subtree: true,
+      });
     }
 
-    return () => observer.disconnect();
+    return () => {
+      mutationObserver?.disconnect();
+      mutationObserver = null;
+      intersectionObserver.disconnect();
+      observedElements.clear();
+      intersectingIds.clear();
+    };
   }, [visible]);
 
   if (!visible) {

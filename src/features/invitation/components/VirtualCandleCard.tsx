@@ -26,6 +26,7 @@ export const VirtualCandleCard: React.FC<VirtualCandleCardProps> = ({
   const [isLit, setIsLit] = useState(false);
   const [count, setCount] = useState<number>(initialCount);
   const [isLighting, setIsLighting] = useState(false);
+  const [websiteHoneypot, setWebsiteHoneypot] = useState('');
 
   useEffect(() => {
     setCount(initialCount);
@@ -79,6 +80,7 @@ export const VirtualCandleCard: React.FC<VirtualCandleCardProps> = ({
       const response = await fetch('/api/candles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ website: websiteHoneypot }),
       });
       if (response.ok) {
         const data = (await response.json()) as CandleApiResponse;
@@ -91,7 +93,7 @@ export const VirtualCandleCard: React.FC<VirtualCandleCardProps> = ({
     } finally {
       setIsLighting(false);
     }
-  }, [isLighting, isLit, onNotify]);
+  }, [isLighting, isLit, onNotify, websiteHoneypot]);
 
   return (
     <div className="parchment-card relative mx-auto my-10 max-w-2xl overflow-hidden rounded-3xl border border-amber-300/80 p-6 text-center text-slate-900 shadow-sacred sm:p-8 lg:max-w-3xl">
@@ -188,20 +190,43 @@ export const VirtualCandleCard: React.FC<VirtualCandleCardProps> = ({
         </div>
       </div>
 
-      {/* Button to light */}
-      <button
-        type="button"
-        onClick={() => void handleLightCandle()}
-        disabled={isLighting}
-        className={`inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold shadow-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 sm:text-base ${
-          isLit
-            ? 'border border-amber-400/80 bg-amber-100/90 text-amber-900'
-            : 'bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-600 text-slate-950 hover:brightness-105 active:brightness-95'
-        }`}
+      {/* Form & Button to light with hidden anti-spam honeypot */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleLightCandle();
+        }}
+        className="inline-block"
       >
-        <Flame className={`h-5 w-5 ${isLit ? 'text-amber-600' : 'text-slate-950'}`} />
-        <span>{isLit ? 'Lilin Anda Sedang Menyala' : 'Nyalakan Lilin Natal Saya'}</span>
-      </button>
+        <div
+          className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+          aria-hidden="true"
+        >
+          <label htmlFor="candle-website">Website</label>
+          <input
+            id="candle-website"
+            name="website"
+            type="text"
+            value={websiteHoneypot}
+            onChange={(e) => setWebsiteHoneypot(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={isLighting}
+          className={`inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold shadow-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 sm:text-base ${
+            isLit
+              ? 'border border-amber-400/80 bg-amber-100/90 text-amber-900'
+              : 'bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-600 text-slate-950 hover:brightness-105 active:brightness-95'
+          }`}
+        >
+          <Flame className={`h-5 w-5 ${isLit ? 'text-amber-600' : 'text-slate-950'}`} />
+          <span>{isLit ? 'Lilin Anda Sedang Menyala' : 'Nyalakan Lilin Natal Saya'}</span>
+        </button>
+      </form>
 
       {/* Scripture quote */}
       <blockquote className="mt-5 border-t border-amber-200/60 pt-4 font-serif text-sm italic text-slate-700 sm:text-base">

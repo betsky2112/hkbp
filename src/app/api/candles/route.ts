@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getCandleCount, incrementCandleCount } from '@/lib/candles-store';
+import {
+  createRateLimitErrorResponse,
+  extractClientIp,
+  getCandlesRateLimiter,
+  isHoneypotTriggered,
+} from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +26,37 @@ export async function GET(): Promise<NextResponse> {
 }
 
 /**
- * POST /api/candles — Lights a virtual Christmas candle and persists it to Supabase.
+ * POST /api/candles — Applies anti-spam checks (rate limit + honeypot), lights a virtual
+ * Christmas candle, and persists it to Supabase.
  */
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: Request): Promise<NextResponse> {
+  const clientIp = extractClientIp(request);
+  const rateLimit = getCandlesRateLimiter().check(clientIp);
+  if (!rateLimit.allowed) {
+    return createRateLimitErrorResponse(
+      rateLimit,
+      'Terlalu banyak permintaan penyalaan lilin dari perangkat Anda. Mohon tunggu sebentar.',
+    );
+  }
+
+  let body: unknown = null;
+  try {
+    const rawText = await request.text();
+    if (rawText.trim().length > 0) {
+      body = JSON.parse(rawText);
+    }
+  } catch {
+    return NextResponse.json(
+      { error: 'Format JSON tidak valid.' },
+      { status: 400 },
+    );
+  }
+
+  // Silent anti-bot rejection: pretend success without writing anything to storage.
+  if (isHoneypotTriggered(body)) {
+    return NextResponse.json({ count: 1 }, { status: 201 });
+  }
+
   try {
     const count = await incrementCandleCount();
     return NextResponse.json({ count }, { status: 201 });

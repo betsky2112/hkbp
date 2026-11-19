@@ -30,14 +30,17 @@ import {
   ToastBanner,
   UlosDivider,
 } from '~components/ui';
-import { panitiaGuestsApi } from '../api/panitiaGuestsApi';
+import { panitiaAuthApi } from '../api/panitiaAuthApi';
+import {
+  panitiaGuestsApi,
+  PanitiaUnauthorizedError,
+} from '../api/panitiaGuestsApi';
 import { PanitiaPinGate } from './PanitiaPinGate';
-
-const SESSION_STORAGE_KEY = 'nhkbp_panitia_unlocked_v1';
 
 export interface PanitiaLinkGeneratorProps {
   site: SiteConfig;
   event: EventScheduleConfig;
+  initialAuthorized?: boolean;
 }
 
 interface BatchRecipientItem {
@@ -89,8 +92,14 @@ function buildWhatsAppMessage(
 export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
   site,
   event,
+  initialAuthorized,
 }) => {
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(
+    initialAuthorized ?? false,
+  );
+  const [isCheckingSession, setIsCheckingSession] = useState<boolean>(
+    initialAuthorized === undefined,
+  );
   const [origin, setOrigin] = useState('http://localhost:3000');
   const [recipientInput, setRecipientInput] = useState('');
   const [batchText, setBatchText] = useState('');
@@ -106,10 +115,6 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setOrigin(window.location.origin);
-      const saved = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
-      if (saved === 'true') {
-        setIsUnlocked(true);
-      }
     }
     return () => {
       if (toastTimerRef.current !== null) {
@@ -117,6 +122,32 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (initialAuthorized !== undefined) {
+      setIsUnlocked(initialAuthorized);
+      setIsCheckingSession(false);
+      return;
+    }
+
+    let active = true;
+    panitiaAuthApi
+      .checkSession()
+      .then((authorized) => {
+        if (active) {
+          setIsUnlocked(authorized);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsCheckingSession(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialAuthorized]);
 
   const notify = useCallback((msg: string): void => {
     if (toastTimerRef.current !== null) {
@@ -131,18 +162,29 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
 
   const handleUnlocked = useCallback((): void => {
     setIsUnlocked(true);
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(SESSION_STORAGE_KEY, 'true');
-    }
+    setIsCheckingSession(false);
     notify('Berhasil masuk ke Portal Panitia.');
   }, [notify]);
 
-  const handleLockPortal = useCallback((): void => {
+  const handleLockPortal = useCallback(async (): Promise<void> => {
+    await panitiaAuthApi.logout().catch(() => undefined);
     setIsUnlocked(false);
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-    }
+    setSavedGuests([]);
   }, []);
+
+  const handleApiFailure = useCallback(
+    (err: unknown, fallbackMessage: string): void => {
+      if (err instanceof PanitiaUnauthorizedError) {
+        setIsUnlocked(false);
+        setSavedGuests([]);
+        notify('Sesi panitia telah berakhir. Silakan masukkan PIN kembali.');
+        return;
+      }
+      const msg = err instanceof Error ? err.message : fallbackMessage;
+      notify(msg);
+    },
+    [notify],
+  );
 
   useEffect(() => {
     if (!isUnlocked) {
@@ -158,9 +200,12 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
           setSavedGuests(res.guests);
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (active) {
-          notify('Gagal memuat daftar tamu tersimpan dari database.');
+          handleApiFailure(
+            err,
+            'Gagal memuat daftar tamu tersimpan dari database.',
+          );
         }
       })
       .finally(() => {
@@ -172,7 +217,7 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
     return () => {
       active = false;
     };
-  }, [isUnlocked, notify]);
+  }, [handleApiFailure, isUnlocked]);
 
   const handleSaveSingleGuest = useCallback(async (): Promise<void> => {
     const clean = sanitizeGuestName(recipientInput);
@@ -191,13 +236,11 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
         notify(`${clean} sudah ada di Daftar Tamu tersimpan.`);
       }
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Gagal menyimpan nama tamu.';
-      notify(msg);
+      handleApiFailure(err, 'Gagal menyimpan nama tamu.');
     } finally {
       setIsSavingGuests(false);
     }
-  }, [notify, recipientInput]);
+  }, [handleApiFailure, notify, recipientInput]);
 
   const handleSaveBatchGuests = useCallback(async (): Promise<void> => {
     const lines = batchText
@@ -223,15 +266,11 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
         notify('Semua nama tersebut sudah tercatat di Daftar Tamu.');
       }
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Gagal menyimpan daftar tamu ke database.';
-      notify(msg);
+      handleApiFailure(err, 'Gagal menyimpan daftar tamu ke database.');
     } finally {
       setIsSavingGuests(false);
     }
-  }, [batchText, notify]);
+  }, [batchText, handleApiFailure, notify]);
 
   const handleDeleteGuest = useCallback(
     async (guestId: string, guestName: string): Promise<void> => {
@@ -241,14 +280,12 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
         setSavedGuests(res.guests);
         notify(`${guestName} dihapus dari Daftar Tamu.`);
       } catch (err) {
-        const msg =
-          err instanceof Error ? err.message : 'Gagal menghapus tamu.';
-        notify(msg);
+        handleApiFailure(err, 'Gagal menghapus tamu.');
       } finally {
         setDeletingId(null);
       }
     },
-    [notify],
+    [handleApiFailure, notify],
   );
 
   const cleanedSingleName = useMemo(
@@ -325,6 +362,16 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
     [notify],
   );
 
+  if (isCheckingSession) {
+    return (
+      <div className="flex min-h-dvh w-full items-center justify-center bg-gradient-to-b from-[#0B1536] via-[#172B66] to-[#4A0E1B] px-4 text-center text-amber-100">
+        <p className="text-sm font-semibold tracking-wide">
+          Memeriksa sesi Portal Panitia...
+        </p>
+      </div>
+    );
+  }
+
   if (!isUnlocked) {
     return <PanitiaPinGate site={site} onUnlocked={handleUnlocked} />;
   }
@@ -368,7 +415,7 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
             </Link>
             <button
               type="button"
-              onClick={handleLockPortal}
+              onClick={() => void handleLockPortal()}
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-rose-300/35 bg-rose-950/60 px-3.5 py-2 text-xs font-semibold text-rose-100 transition-colors duration-200 hover:bg-rose-900/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:text-sm"
             >
               <LogOut className="h-4 w-4" />

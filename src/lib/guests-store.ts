@@ -1,11 +1,23 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { sanitizeGuestName } from '@/lib/formatters';
-import { getSupabaseClient } from '@/lib/supabase';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type { InvitedGuestEntry } from '@/types/natal';
 
 const DEFAULT_GUESTS_STORE_PATH = path.join(process.cwd(), 'data', 'guests.json');
 const MAX_STORED_GUESTS = 500;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function resolveAdminClient() {
+  const admin = getSupabaseAdminClient();
+  if (!admin && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    console.warn(
+      '[guests-store] NEXT_PUBLIC_SUPABASE_URL aktif tetapi SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.',
+    );
+  }
+  return admin;
+}
 
 let memoryGuestsCache: InvitedGuestEntry[] | null = null;
 
@@ -37,7 +49,7 @@ export async function getInvitedGuests(
   storePath: string = DEFAULT_GUESTS_STORE_PATH,
 ): Promise<InvitedGuestEntry[]> {
   if (storePath === DEFAULT_GUESTS_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = resolveAdminClient();
     if (supabase) {
       try {
         const { data, error } = await supabase
@@ -127,7 +139,7 @@ export async function addInvitedGuests(
   }
 
   if (storePath === DEFAULT_GUESTS_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = resolveAdminClient();
     if (supabase) {
       try {
         const rowsToInsert = cleanUniqueNames.map((name) => ({ name }));
@@ -193,8 +205,11 @@ export async function deleteInvitedGuest(
   }
 
   if (storePath === DEFAULT_GUESTS_STORE_PATH) {
-    const supabase = getSupabaseClient();
+    const supabase = resolveAdminClient();
     if (supabase) {
+      if (!UUID_REGEX.test(cleanId)) {
+        return getInvitedGuests(storePath);
+      }
       try {
         const { error } = await supabase
           .from('invited_guests')
