@@ -13,6 +13,7 @@ export interface WhatsAppComposerProps {
   accounts: BankAccount[];
   qrisEnabled: boolean;
   whatsapp: WhatsAppConfirmationConfig;
+  proofRequirementNote?: string;
   guestName: string | null;
   selectedBankId: string;
   onSelectBank: (bankId: string) => void;
@@ -25,6 +26,7 @@ export const WhatsAppComposer: React.FC<WhatsAppComposerProps> = ({
   accounts,
   qrisEnabled,
   whatsapp,
+  proofRequirementNote,
   guestName,
   selectedBankId,
   onSelectBank,
@@ -71,19 +73,29 @@ export const WhatsAppComposer: React.FC<WhatsAppComposerProps> = ({
         aria-hidden="true"
       />
 
-      <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
           <Wallet className="h-5 w-5" />
         </span>
         <div>
           <h3 className="font-serif text-xl font-bold text-slate-900">
-            Konfirmasi Sumbangan ke Bendahara
+            Konfirmasi &amp; Kirim Bukti Transfer via WhatsApp
           </h3>
           <p className="mt-0.5 text-sm text-slate-600">
-            Agar tercatat dalam laporan transparansi panitia ({whatsapp.treasurerName}).
+            Kirim konfirmasi dan bukti transfer ke{' '}
+            <strong className="font-semibold text-slate-900">
+              {whatsapp.treasurerName} ({whatsapp.phoneNumber})
+            </strong>
+            .
           </p>
         </div>
       </div>
+
+      {proofRequirementNote && (
+        <p className="mt-3.5 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-emerald-950 sm:text-sm">
+          Mohon sertakan tangkapan layar / foto bukti transfer saat chat WhatsApp terbuka karena rekening tidak terhubung dengan M-Banking.
+        </p>
+      )}
 
       <div className="mt-5 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">

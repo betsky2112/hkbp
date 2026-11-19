@@ -98,10 +98,18 @@ export interface WhatsAppConfirmationConfig {
   suggestedAmounts: number[];
 }
 
+export interface BudgetEstimationItem {
+  id: string;
+  sectionName: string;
+  amount: number;
+}
+
 export interface DonationConfig {
   appealTitle: string;
   appealMessage: string;
   transparencyNotes: string[];
+  proofRequirementNote?: string;
+  costEstimations?: BudgetEstimationItem[];
   accounts: BankAccount[];
   qris: QrisConfig;
   whatsapp: WhatsAppConfirmationConfig;

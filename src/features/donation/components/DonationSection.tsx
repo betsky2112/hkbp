@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useState } from 'react';
-import { Gift, HeartHandshake } from 'lucide-react';
+import { AlertCircle, Gift, HeartHandshake } from 'lucide-react';
 import type { BankAccount, DonationConfig } from '~types/natal';
 import { UlosDivider } from '~components/ui';
 import { useClipboardCopy } from '../hooks/useClipboardCopy';
 import { BankAccountCard } from './BankAccountCard';
+import { BudgetEstimationCard } from './BudgetEstimationCard';
 import { QrisCard } from './QrisCard';
 import { WhatsAppComposer } from './WhatsAppComposer';
 
@@ -83,7 +84,30 @@ export const DonationSection: React.FC<DonationSectionProps> = ({
           </div>
         )}
 
-        <div className="mt-8 space-y-4">
+        {donation.costEstimations && donation.costEstimations.length > 0 && (
+          <BudgetEstimationCard items={donation.costEstimations} />
+        )}
+
+        {donation.proofRequirementNote && (
+          <div
+            role="note"
+            className="mt-6 flex items-start gap-3.5 rounded-2xl border border-amber-400/90 bg-amber-50/90 p-4 text-left shadow-sm sm:p-5"
+          >
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-crimson/10 text-crimson">
+              <AlertCircle className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-crimson">
+                Penting • Konfirmasi Bukti Transfer
+              </p>
+              <p className="mt-1 text-sm font-medium leading-relaxed text-slate-800 sm:text-base">
+                &ldquo;{donation.proofRequirementNote}&rdquo;
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6 space-y-4">
           {donation.accounts.map((account) => (
             <BankAccountCard
               key={account.id}
@@ -100,6 +124,7 @@ export const DonationSection: React.FC<DonationSectionProps> = ({
           accounts={donation.accounts}
           qrisEnabled={donation.qris.enabled}
           whatsapp={donation.whatsapp}
+          proofRequirementNote={donation.proofRequirementNote}
           guestName={guestName}
           selectedBankId={selectedBankId}
           onSelectBank={setSelectedBankId}

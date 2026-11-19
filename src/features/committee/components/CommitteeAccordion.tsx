@@ -64,28 +64,34 @@ export const CommitteeAccordion: React.FC<CommitteeAccordionProps> = ({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {sections.map((section) => (
-            <div
-              key={section.id}
-              className="flex items-center gap-3.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 transition-colors hover:bg-amber-50/80"
-            >
-              <span
-                className="h-10 w-1.5 shrink-0 rounded-full bg-crimson"
-                aria-hidden="true"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-primary sm:text-base">
-                  {section.name}
-                </p>
-                <p className="text-xs text-slate-600 sm:text-sm">
-                  Koordinator:{' '}
-                  <strong className="font-semibold text-slate-900">
-                    {section.coordinator}
-                  </strong>
-                </p>
+          {sections.map((section, index) => {
+            const isLastOdd =
+              sections.length % 2 === 1 && index === sections.length - 1;
+            return (
+              <div
+                key={section.id}
+                className={`flex items-center gap-3.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 transition-colors hover:bg-amber-50/80 ${
+                  isLastOdd ? 'sm:col-span-2' : ''
+                }`}
+              >
+                <span
+                  className="h-10 w-1.5 shrink-0 rounded-full bg-crimson"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-primary sm:text-base">
+                    {section.name}
+                  </p>
+                  <p className="text-xs text-slate-600 sm:text-sm">
+                    Koordinator:{' '}
+                    <strong className="font-semibold text-slate-900">
+                      {section.coordinator}
+                    </strong>
+                  </p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
