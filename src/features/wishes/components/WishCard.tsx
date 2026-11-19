@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Heart, MapPin, Sparkles } from 'lucide-react';
 import type { WishEntry } from '~types/natal';
+import { wishesApi } from '../api/wishesApi';
 
 export interface WishCardProps {
   wish: WishEntry;
@@ -31,40 +32,35 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-function getSeedReaction(id: string, salt: number): number {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash * 31 + id.charCodeAt(i) + salt) % 17;
-  }
-  return Math.max(2, Math.abs(hash) + 2);
-}
-
 /**
  * Memoized guestbook entry card with sender identity, domisili, RSVP badge,
- * and interactive "Amin 🙏" and "Kasih ❤️" community reactions.
+ * and interactive "Amin 🙏" and "Kasih ❤️" community reactions persisted to Supabase.
  */
 export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
   const isAttending = wish.attendance === 'hadir';
 
-  const [aminCount, setAminCount] = useState<number>(() => getSeedReaction(wish.id, 7));
+  const [aminCount, setAminCount] = useState<number>(wish.aminCount ?? 0);
   const [hasSaidAmin, setHasSaidAmin] = useState(false);
 
-  const [loveCount, setLoveCount] = useState<number>(() => getSeedReaction(wish.id, 13));
+  const [loveCount, setLoveCount] = useState<number>(wish.loveCount ?? 0);
   const [hasLoved, setHasLoved] = useState(false);
 
   useEffect(() => {
+    setAminCount(wish.aminCount ?? 0);
+    setLoveCount(wish.loveCount ?? 0);
+  }, [wish.aminCount, wish.loveCount]);
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
-      const stored = window.localStorage.getItem(`nhkbp_reaction_${wish.id}`);
+      const stored = window.localStorage.getItem(`nhkbp_reaction_v2_${wish.id}`);
       if (stored) {
         try {
           const parsed = JSON.parse(stored) as { amin?: boolean; love?: boolean };
           if (parsed.amin) {
             setHasSaidAmin(true);
-            setAminCount((prev) => prev + 1);
           }
           if (parsed.love) {
             setHasLoved(true);
-            setLoveCount((prev) => prev + 1);
           }
         } catch {
           // ignore corrupted localstorage
@@ -73,7 +69,7 @@ export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
     }
   }, [wish.id]);
 
-  const handleToggleAmin = useCallback((): void => {
+  const handleToggleAmin = useCallback(async (): Promise<void> => {
     if (hasSaidAmin) {
       return;
     }
@@ -81,15 +77,24 @@ export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
     setAminCount((c) => c + 1);
 
     if (typeof window !== 'undefined') {
-      const key = `nhkbp_reaction_${wish.id}`;
+      const key = `nhkbp_reaction_v2_${wish.id}`;
       const existing = window.localStorage.getItem(key);
       const parsed = existing ? (JSON.parse(existing) as Record<string, boolean>) : {};
       parsed.amin = true;
       window.localStorage.setItem(key, JSON.stringify(parsed));
     }
+
+    try {
+      const res = await wishesApi.react(wish.id, 'amin');
+      if (typeof res.wish?.aminCount === 'number') {
+        setAminCount(res.wish.aminCount);
+      }
+    } catch {
+      // Optimistic reaction remains visible if network drops momentarily.
+    }
   }, [hasSaidAmin, wish.id]);
 
-  const handleToggleLove = useCallback((): void => {
+  const handleToggleLove = useCallback(async (): Promise<void> => {
     if (hasLoved) {
       return;
     }
@@ -97,11 +102,20 @@ export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
     setLoveCount((c) => c + 1);
 
     if (typeof window !== 'undefined') {
-      const key = `nhkbp_reaction_${wish.id}`;
+      const key = `nhkbp_reaction_v2_${wish.id}`;
       const existing = window.localStorage.getItem(key);
       const parsed = existing ? (JSON.parse(existing) as Record<string, boolean>) : {};
       parsed.love = true;
       window.localStorage.setItem(key, JSON.stringify(parsed));
+    }
+
+    try {
+      const res = await wishesApi.react(wish.id, 'love');
+      if (typeof res.wish?.loveCount === 'number') {
+        setLoveCount(res.wish.loveCount);
+      }
+    } catch {
+      // Optimistic reaction remains visible if network drops momentarily.
     }
   }, [hasLoved, wish.id]);
 
@@ -147,7 +161,7 @@ export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
       <div className="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
         <button
           type="button"
-          onClick={handleToggleAmin}
+          onClick={() => void handleToggleAmin()}
           aria-label={hasSaidAmin ? 'Sudah mengaminkan doa ini' : 'Aminkan doa ini'}
           className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             hasSaidAmin
@@ -162,7 +176,7 @@ export const WishCard: React.FC<WishCardProps> = React.memo(({ wish }) => {
 
         <button
           type="button"
-          onClick={handleToggleLove}
+          onClick={() => void handleToggleLove()}
           aria-label={hasLoved ? 'Sudah memberi tanda kasih' : 'Beri tanda kasih'}
           className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson ${
             hasLoved

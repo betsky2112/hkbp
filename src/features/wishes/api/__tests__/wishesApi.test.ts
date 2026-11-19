@@ -117,4 +117,29 @@ describe('wishesApi', () => {
       }),
     ).rejects.toThrow('Gagal mengirim ucapan. Coba periksa kembali isian Anda.');
   });
+
+  it('records a wish reaction via POST /api/wishes/reactions', async () => {
+    const updatedWish: WishEntry = {
+      ...SAMPLE_WISH,
+      aminCount: 1,
+      loveCount: 0,
+    };
+
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ wish: updatedWish }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+
+    const result = await wishesApi.react(SAMPLE_WISH.id, 'amin');
+
+    expect(mockFetch).toHaveBeenCalledWith('/api/wishes/reactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wishId: SAMPLE_WISH.id, type: 'amin' }),
+    });
+    expect(result.wish.aminCount).toBe(1);
+  });
 });

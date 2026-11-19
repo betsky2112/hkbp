@@ -37,6 +37,7 @@ export interface InvitationExperienceProps {
   config: NatalConfig;
   guestName: string | null;
   initialWishes: WishEntry[];
+  initialCandleCount?: number;
 }
 
 /**
@@ -47,6 +48,7 @@ export const InvitationExperience: React.FC<InvitationExperienceProps> = ({
   config,
   guestName,
   initialWishes,
+  initialCandleCount = 0,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -108,7 +110,10 @@ export const InvitationExperience: React.FC<InvitationExperienceProps> = ({
               helpdeskPhone={config.donation.whatsapp.phoneNumber}
             />
 
-            <VirtualCandleCard onNotify={notify} />
+            <VirtualCandleCard
+              initialCount={initialCandleCount}
+              onNotify={notify}
+            />
 
             <SuspenseLoader
               minHeightClass="min-h-[420px]"
@@ -191,6 +196,7 @@ export const InvitationExperience: React.FC<InvitationExperienceProps> = ({
         <DeveloperCreditModal
           isOpen={showCreditModal}
           churchName={config.site.churchName}
+          phoneNumber={config.donation.whatsapp.phoneNumber}
           onClose={() => setShowCreditModal(false)}
         />
 

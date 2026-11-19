@@ -7,21 +7,30 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Database,
   ExternalLink,
   Link2,
   LogOut,
   MessageSquareShare,
+  Plus,
+  Search,
   Share2,
   Sparkles,
+  Trash2,
   Users,
 } from 'lucide-react';
-import type { EventScheduleConfig, SiteConfig } from '~types/natal';
+import type {
+  EventScheduleConfig,
+  InvitedGuestEntry,
+  SiteConfig,
+} from '~types/natal';
 import { copyTextToClipboard, sanitizeGuestName } from '@/lib/formatters';
 import {
   BethlehemStarMark,
   ToastBanner,
   UlosDivider,
 } from '~components/ui';
+import { panitiaGuestsApi } from '../api/panitiaGuestsApi';
 import { PanitiaPinGate } from './PanitiaPinGate';
 
 const SESSION_STORAGE_KEY = 'nhkbp_panitia_unlocked_v1';
@@ -32,9 +41,11 @@ export interface PanitiaLinkGeneratorProps {
 }
 
 interface BatchRecipientItem {
+  id?: string;
   rawName: string;
   cleanName: string;
   inviteUrl: string;
+  whatsappText: string;
   whatsappUrl: string;
 }
 
@@ -83,6 +94,11 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
   const [origin, setOrigin] = useState('http://localhost:3000');
   const [recipientInput, setRecipientInput] = useState('');
   const [batchText, setBatchText] = useState('');
+  const [savedGuests, setSavedGuests] = useState<InvitedGuestEntry[]>([]);
+  const [isLoadingGuests, setIsLoadingGuests] = useState(false);
+  const [isSavingGuests, setIsSavingGuests] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -128,6 +144,113 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
     }
   }, []);
 
+  useEffect(() => {
+    if (!isUnlocked) {
+      return;
+    }
+
+    let active = true;
+    setIsLoadingGuests(true);
+    panitiaGuestsApi
+      .list()
+      .then((res) => {
+        if (active) {
+          setSavedGuests(res.guests);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          notify('Gagal memuat daftar tamu tersimpan dari database.');
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingGuests(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isUnlocked, notify]);
+
+  const handleSaveSingleGuest = useCallback(async (): Promise<void> => {
+    const clean = sanitizeGuestName(recipientInput);
+    if (!clean || clean.length < 2) {
+      notify('Masukkan nama tamu minimal 2 karakter untuk disimpan.');
+      return;
+    }
+
+    setIsSavingGuests(true);
+    try {
+      const res = await panitiaGuestsApi.addBatch([clean]);
+      setSavedGuests(res.guests);
+      if (res.addedCount > 0) {
+        notify(`${clean} berhasil disimpan permanen ke Daftar Tamu!`);
+      } else {
+        notify(`${clean} sudah ada di Daftar Tamu tersimpan.`);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal menyimpan nama tamu.';
+      notify(msg);
+    } finally {
+      setIsSavingGuests(false);
+    }
+  }, [notify, recipientInput]);
+
+  const handleSaveBatchGuests = useCallback(async (): Promise<void> => {
+    const lines = batchText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) {
+      notify('Tempel atau ketik minimal 1 nama tamu pada kolom daftar.');
+      return;
+    }
+
+    setIsSavingGuests(true);
+    try {
+      const res = await panitiaGuestsApi.addBatch(lines);
+      setSavedGuests(res.guests);
+      setBatchText('');
+      if (res.addedCount > 0) {
+        notify(
+          `Berhasil menyimpan ${res.addedCount} tamu baru ke database permanen!`,
+        );
+      } else {
+        notify('Semua nama tersebut sudah tercatat di Daftar Tamu.');
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan daftar tamu ke database.';
+      notify(msg);
+    } finally {
+      setIsSavingGuests(false);
+    }
+  }, [batchText, notify]);
+
+  const handleDeleteGuest = useCallback(
+    async (guestId: string, guestName: string): Promise<void> => {
+      setDeletingId(guestId);
+      try {
+        const res = await panitiaGuestsApi.remove(guestId);
+        setSavedGuests(res.guests);
+        notify(`${guestName} dihapus dari Daftar Tamu.`);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Gagal menghapus tamu.';
+        notify(msg);
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [notify],
+  );
+
   const cleanedSingleName = useMemo(
     () => sanitizeGuestName(recipientInput),
     [recipientInput],
@@ -154,38 +277,37 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
     [singleWaText],
   );
 
-  const batchItems = useMemo<BatchRecipientItem[]>(() => {
-    const lines = batchText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    const seen = new Set<string>();
-    const results: BatchRecipientItem[] = [];
-
-    for (const raw of lines) {
-      const cleanName = sanitizeGuestName(raw);
-      if (!cleanName || seen.has(cleanName.toLowerCase())) {
-        continue;
-      }
-      seen.add(cleanName.toLowerCase());
-      const inviteUrl = buildInvitationLink(origin, cleanName);
-      const waText = buildWhatsAppMessage(
-        site.churchName,
-        event,
-        cleanName,
-        inviteUrl,
-      );
-      results.push({
-        rawName: raw,
-        cleanName,
-        inviteUrl,
-        whatsappUrl: `https://wa.me/?text=${encodeURIComponent(waText)}`,
+  const savedGuestItems = useMemo<BatchRecipientItem[]>(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return savedGuests
+      .filter((guest) =>
+        query ? guest.name.toLowerCase().includes(query) : true,
+      )
+      .map((guest) => {
+        const inviteUrl = buildInvitationLink(origin, guest.name);
+        const whatsappText = buildWhatsAppMessage(
+          site.churchName,
+          event,
+          guest.name,
+          inviteUrl,
+        );
+        return {
+          id: guest.id,
+          rawName: guest.name,
+          cleanName: guest.name,
+          inviteUrl,
+          whatsappText,
+          whatsappUrl: `https://wa.me/?text=${encodeURIComponent(whatsappText)}`,
+        };
       });
-    }
+  }, [event, origin, savedGuests, searchQuery, site.churchName]);
 
-    return results;
-  }, [batchText, event, origin, site.churchName]);
+  const unsavedDraftCount = useMemo<number>(() => {
+    return batchText
+      .split(/\r?\n/)
+      .map((line) => sanitizeGuestName(line))
+      .filter((name): name is string => Boolean(name && name.length >= 2)).length;
+  }, [batchText]);
 
   const handleCopy = useCallback(
     async (key: string, text: string, successLabel: string): Promise<void> => {
@@ -327,7 +449,7 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
             </pre>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <button
               type="button"
               onClick={() =>
@@ -376,6 +498,16 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
               )}
             </button>
 
+            <button
+              type="button"
+              onClick={() => void handleSaveSingleGuest()}
+              disabled={isSavingGuests || !cleanedSingleName}
+              className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400/80 bg-amber-100/90 px-4 py-2.5 text-sm font-bold text-amber-950 shadow-sm transition-colors duration-200 hover:bg-amber-200/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Database className="h-4 w-4 text-amber-700" />
+              <span>Simpan ke Daftar Tamu</span>
+            </button>
+
             <a
               href={singleWaUrl}
               target="_blank"
@@ -388,22 +520,29 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
           </div>
         </section>
 
-        {/* Card 2: Batch List Generator */}
+        {/* Card 2: Persistent Supabase Guest List & Batch Generator */}
         <section className="mt-8 rounded-3xl border border-amber-300/75 bg-white p-6 shadow-card sm:p-8">
-          <UlosDivider label="Generator Daftar Perantau" />
+          <UlosDivider label="Database Tamu Undangan" />
 
-          <div className="mt-2 flex items-center gap-2.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-crimson/10 text-crimson">
-              <Users className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-serif text-xl font-bold text-slate-900 sm:text-2xl">
-                Buat Banyak Link Sekaligus
-              </h2>
-              <p className="text-sm text-slate-600">
-                Tempel daftar nama Naposobulung Pangaranto (1 nama per baris) untuk menghasilkan tombol kirim cepat.
-              </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-crimson/10 text-crimson">
+                <Users className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="font-serif text-xl font-bold text-slate-900 sm:text-2xl">
+                  Daftar Tamu Undangan Tersimpan
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Tambahkan banyak nama sekaligus agar tersimpan permanen di Supabase dan siap dikirim kapan saja oleh seluruh panitia.
+                </p>
+              </div>
             </div>
+
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-900">
+              <Database className="h-3.5 w-3.5 text-emerald-700" />
+              <span>{savedGuests.length} Tamu Tersimpan</span>
+            </span>
           </div>
 
           <div className="mt-4">
@@ -411,7 +550,7 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
               htmlFor="panitia-batch-names"
               className="mb-1.5 block text-sm font-semibold text-slate-700"
             >
-              Daftar Nama Tamu (Satu Nama per Baris)
+              Tambah Daftar Nama Tamu Baru (Satu Nama per Baris)
             </label>
             <textarea
               id="panitia-batch-names"
@@ -421,68 +560,167 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
               placeholder={'Budi Sinaga\nSinta Boru Panjaitan\nTogu Simanjuntak'}
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition-colors duration-200 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
             />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                {unsavedDraftCount > 0
+                  ? `${unsavedDraftCount} nama siap disimpan ke database permanen.`
+                  : 'Ketik atau tempel daftar nama di atas lalu klik Simpan.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleSaveBatchGuests()}
+                disabled={isSavingGuests || unsavedDraftCount === 0}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-crimson px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all duration-200 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              >
+                <Plus className="h-4 w-4" />
+                <span>
+                  {isSavingGuests
+                    ? 'Menyimpan...'
+                    : `Simpan ke Daftar Tamu${unsavedDraftCount > 0 ? ` (${unsavedDraftCount})` : ''}`}
+                </span>
+              </button>
+            </div>
           </div>
 
-          {batchItems.length > 0 && (
-            <div className="mt-5 space-y-2.5">
+          {/* Search & Saved Guest List */}
+          <div className="mt-6 border-t border-slate-200 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                Daftar Siap Kirim ({batchItems.length} Tamu)
+                Daftar Siap Kirim ({savedGuestItems.length} dari {savedGuests.length} Tamu)
               </p>
-              {batchItems.map((item) => {
-                const copyKey = `batch-${item.cleanName}`;
-                const isCopied = copiedKey === copyKey;
-                return (
-                  <div
-                    key={item.cleanName}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-base font-bold text-slate-900">
-                        {item.cleanName}
-                      </p>
-                      <p className="truncate font-mono text-xs text-primary">
-                        {item.inviteUrl}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleCopy(
-                            copyKey,
-                            item.inviteUrl,
-                            `Link untuk ${item.cleanName} berhasil disalin!`,
-                          )
-                        }
-                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-primary/25 bg-white px-3.5 py-2 text-xs font-bold text-primary transition-colors duration-200 hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check className="h-4 w-4 text-emerald-600" />
-                            <span>Tersalin</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-4 w-4" />
-                            <span>Salin Link</span>
-                          </>
-                        )}
-                      </button>
-                      <a
-                        href={item.whatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors duration-200 hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                      >
-                        <Share2 className="h-4 w-4" />
-                        <span>Kirim WA</span>
-                      </a>
-                    </div>
-                  </div>
-                );
-              })}
+
+              {savedGuests.length > 3 && (
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari nama tamu..."
+                    className="min-h-[38px] w-full rounded-xl border border-slate-300 bg-slate-50 py-1.5 pl-9 pr-3 text-xs font-medium text-slate-900 outline-none focus:border-primary focus:bg-white"
+                  />
+                </div>
+              )}
             </div>
-          )}
+
+            {isLoadingGuests ? (
+              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-sm font-medium text-slate-600">
+                Memuat daftar tamu tersimpan dari database...
+              </div>
+            ) : savedGuestItems.length > 0 ? (
+              <div className="mt-3 space-y-2.5">
+                {savedGuestItems.map((item) => {
+                  const linkCopyKey = `guest-link-${item.id ?? item.cleanName}`;
+                  const waCopyKey = `guest-wa-${item.id ?? item.cleanName}`;
+                  const isLinkCopied = copiedKey === linkCopyKey;
+                  const isWaCopied = copiedKey === waCopyKey;
+                  const isDeleting = deletingId === item.id;
+
+                  return (
+                    <div
+                      key={item.id ?? item.cleanName}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3 transition-colors hover:border-amber-300"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-base font-bold text-slate-900">
+                          {item.cleanName}
+                        </p>
+                        <p className="truncate font-mono text-xs text-primary">
+                          {item.inviteUrl}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopy(
+                              linkCopyKey,
+                              item.inviteUrl,
+                              `Link untuk ${item.cleanName} berhasil disalin!`,
+                            )
+                          }
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-primary/25 bg-white px-3 py-1.5 text-xs font-bold text-primary transition-colors duration-200 hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          {isLinkCopied ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Tersalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>Salin Link</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopy(
+                              waCopyKey,
+                              item.whatsappText,
+                              `Pesan WA untuk ${item.cleanName} berhasil disalin!`,
+                            )
+                          }
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors duration-200 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          {isWaCopied ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Pesan Tersalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <MessageSquareShare className="h-3.5 w-3.5" />
+                              <span>Salin Pesan</span>
+                            </>
+                          )}
+                        </button>
+
+                        <a
+                          href={item.whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                        >
+                          <Share2 className="h-3.5 w-3.5" />
+                          <span>Kirim WA</span>
+                        </a>
+
+                        {item.id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleDeleteGuest(item.id!, item.cleanName)
+                            }
+                            disabled={isDeleting}
+                            aria-label={`Hapus ${item.cleanName} dari daftar tamu`}
+                            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-crimson transition-colors duration-200 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-dashed border-amber-300/80 bg-amber-50/40 p-6 text-center text-slate-600">
+                <p className="text-sm font-semibold text-slate-800">
+                  {savedGuests.length === 0
+                    ? 'Belum ada daftar tamu yang disimpan.'
+                    : 'Tidak ada nama tamu yang cocok dengan pencarian.'}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {savedGuests.length === 0
+                    ? 'Ketik nama tamu di atas lalu klik "Simpan ke Daftar Tamu" agar tersimpan permanen di database.'
+                    : 'Coba gunakan kata kunci pencarian lainnya.'}
+                </p>
+              </div>
+            )}
+          </div>
         </section>
       </main>
 

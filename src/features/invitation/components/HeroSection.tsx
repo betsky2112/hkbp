@@ -81,7 +81,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const helpdeskWhatsAppUrl = useMemo(
     () =>
       buildHelpdeskWhatsAppUrl({
-        phone: helpdeskPhone || '081234567890',
+        phone: helpdeskPhone || '082276342584',
         churchName: site.churchName,
         venueName: event.venueName,
       }),

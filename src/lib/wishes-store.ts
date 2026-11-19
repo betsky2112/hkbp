@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { natalConfig } from '@/data/natal-config';
-import type { AttendanceStatus, WishEntry } from '@/types/natal';
+import type { AttendanceStatus, WishEntry, WishReactionType } from '@/types/natal';
 import { getSupabaseClient } from '@/lib/supabase';
 
 export interface ValidatedWishInput {
@@ -28,6 +28,8 @@ interface DbWishRow {
   attendance: string;
   message: string;
   created_at: string;
+  amin_count?: number | null;
+  love_count?: number | null;
 }
 
 function mapDbRowToWish(row: DbWishRow): WishEntry {
@@ -38,6 +40,14 @@ function mapDbRowToWish(row: DbWishRow): WishEntry {
     attendance: row.attendance === 'hadir' ? 'hadir' : 'belum_bisa',
     message: row.message,
     createdAt: row.created_at,
+    aminCount:
+      typeof row.amin_count === 'number' && row.amin_count >= 0
+        ? row.amin_count
+        : 0,
+    loveCount:
+      typeof row.love_count === 'number' && row.love_count >= 0
+        ? row.love_count
+        : 0,
   };
 }
 
@@ -123,12 +133,29 @@ export async function getWishes(
       try {
         const { data, error } = await supabase
           .from('wishes')
-          .select('id, name, domisili, attendance, message, created_at')
+          .select(
+            'id, name, domisili, attendance, message, amin_count, love_count, created_at',
+          )
           .order('created_at', { ascending: false })
           .limit(MAX_STORED_WISHES);
 
         if (!error && Array.isArray(data)) {
           const mapped = data.map((item) => mapDbRowToWish(item as DbWishRow));
+          memoryCache = mapped;
+          return mapped;
+        }
+
+        // Graceful fallback if amin_count / love_count columns have not been migrated yet
+        const fallbackQuery = await supabase
+          .from('wishes')
+          .select('id, name, domisili, attendance, message, created_at')
+          .order('created_at', { ascending: false })
+          .limit(MAX_STORED_WISHES);
+
+        if (!fallbackQuery.error && Array.isArray(fallbackQuery.data)) {
+          const mapped = fallbackQuery.data.map((item) =>
+            mapDbRowToWish(item as DbWishRow),
+          );
           memoryCache = mapped;
           return mapped;
         }
@@ -219,6 +246,8 @@ export async function addWish(
     attendance: input.attendance,
     message: input.message,
     createdAt: new Date().toISOString(),
+    aminCount: 0,
+    loveCount: 0,
   };
 
   const updated = sortNewestFirst([newEntry, ...existing]).slice(
@@ -239,6 +268,116 @@ export async function addWish(
   }
 
   return newEntry;
+}
+
+/**
+ * Increments a reaction counter ('amin' or 'love') for a specific wish in Supabase
+ * (or local file/memory fallback) and returns the updated WishEntry.
+ */
+export async function incrementWishReaction(
+  wishId: string,
+  reactionType: WishReactionType,
+  storePath: string = DEFAULT_STORE_PATH,
+): Promise<WishEntry | null> {
+  const cleanId = wishId.trim();
+  if (!cleanId || (reactionType !== 'amin' && reactionType !== 'love')) {
+    return null;
+  }
+
+  if (storePath === DEFAULT_STORE_PATH) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        const { data: currentRow, error: selectError } = await supabase
+          .from('wishes')
+          .select(
+            'id, name, domisili, attendance, message, amin_count, love_count, created_at',
+          )
+          .eq('id', cleanId)
+          .single();
+
+        if (!selectError && currentRow) {
+          const typedRow = currentRow as DbWishRow;
+          const nextAmin =
+            (typeof typedRow.amin_count === 'number' ? typedRow.amin_count : 0) +
+            (reactionType === 'amin' ? 1 : 0);
+          const nextLove =
+            (typeof typedRow.love_count === 'number' ? typedRow.love_count : 0) +
+            (reactionType === 'love' ? 1 : 0);
+
+          const updatePayload =
+            reactionType === 'amin'
+              ? { amin_count: nextAmin }
+              : { love_count: nextLove };
+
+          const { data: updatedRow, error: updateError } = await supabase
+            .from('wishes')
+            .update(updatePayload)
+            .eq('id', cleanId)
+            .select(
+              'id, name, domisili, attendance, message, amin_count, love_count, created_at',
+            )
+            .single();
+
+          if (!updateError && updatedRow) {
+            memoryCache = null;
+            return mapDbRowToWish(updatedRow as DbWishRow);
+          }
+
+          if (updateError) {
+            console.warn(
+              '[wishes-store] Supabase update reaction error:',
+              updateError.message,
+            );
+          }
+        } else if (selectError) {
+          console.warn(
+            '[wishes-store] Supabase select reaction error:',
+            selectError.message,
+          );
+        }
+      } catch (err) {
+        console.warn('[wishes-store] Supabase incrementWishReaction failed:', err);
+      }
+    }
+  }
+
+  const existing = await getWishes(storePath);
+  let updatedTarget: WishEntry | null = null;
+
+  const updatedList = existing.map((item) => {
+    if (item.id !== cleanId) {
+      return item;
+    }
+    const nextItem: WishEntry = {
+      ...item,
+      aminCount: (item.aminCount ?? 0) + (reactionType === 'amin' ? 1 : 0),
+      loveCount: (item.loveCount ?? 0) + (reactionType === 'love' ? 1 : 0),
+    };
+    updatedTarget = nextItem;
+    return nextItem;
+  });
+
+  if (!updatedTarget) {
+    return null;
+  }
+
+  if (storePath === DEFAULT_STORE_PATH) {
+    memoryCache = updatedList;
+  }
+
+  try {
+    await fs.mkdir(path.dirname(storePath), { recursive: true });
+    await fs.writeFile(
+      storePath,
+      JSON.stringify(updatedList, null, 2),
+      'utf-8',
+    );
+  } catch (err) {
+    console.warn('[wishes-store] File persistence skipped on reaction:', err);
+  }
+
+  return updatedTarget;
 }
 
 /**

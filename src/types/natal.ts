@@ -117,12 +117,22 @@ export interface DonationConfig {
 
 export type AttendanceStatus = 'hadir' | 'belum_bisa';
 
+export type WishReactionType = 'amin' | 'love';
+
 export interface WishEntry {
   id: string;
   name: string;
   domisili: string;
   attendance: AttendanceStatus;
   message: string;
+  createdAt: string;
+  aminCount?: number;
+  loveCount?: number;
+}
+
+export interface InvitedGuestEntry {
+  id: string;
+  name: string;
   createdAt: string;
 }
 

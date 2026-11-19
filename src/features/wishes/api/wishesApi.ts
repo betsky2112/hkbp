@@ -1,4 +1,4 @@
-import type { AttendanceStatus, WishEntry } from '~types/natal';
+import type { AttendanceStatus, WishEntry, WishReactionType } from '~types/natal';
 
 export interface CreateWishPayload {
   name: string;
@@ -23,11 +23,16 @@ export interface CreateWishResponse {
   stats: WishStatsSummary;
 }
 
+export interface ReactWishResponse {
+  wish: WishEntry;
+}
+
 interface ApiErrorPayload {
   error?: string;
 }
 
 const WISHES_ENDPOINT = '/api/wishes';
+const WISHES_REACTIONS_ENDPOINT = '/api/wishes/reactions';
 
 /**
  * Typed client API service for fetching and submitting Christmas greetings & RSVPs.
@@ -63,6 +68,26 @@ export const wishesApi = {
       throw new Error(
         data.error ?? 'Gagal mengirim ucapan. Coba periksa kembali isian Anda.',
       );
+    }
+
+    return data;
+  },
+
+  async react(
+    wishId: string,
+    type: WishReactionType,
+  ): Promise<ReactWishResponse> {
+    const response = await fetch(WISHES_REACTIONS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wishId, type }),
+    });
+
+    const data = (await response.json().catch(() => ({}))) as ReactWishResponse &
+      ApiErrorPayload;
+
+    if (!response.ok) {
+      throw new Error(data.error ?? 'Gagal menyimpan reaksi ucapan.');
     }
 
     return data;

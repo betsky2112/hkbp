@@ -4,46 +4,94 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Flame, Sparkles } from 'lucide-react';
 import { UlosDivider } from '~components/ui';
 
-const STORAGE_KEY = 'nhkbp_virtual_candle_lit_v1';
-const BASE_CANDLE_COUNT = 142;
+const STORAGE_KEY = 'nhkbp_virtual_candle_lit_v2';
 
 export interface VirtualCandleCardProps {
+  initialCount?: number;
   onNotify?: (message: string) => void;
+}
+
+interface CandleApiResponse {
+  count?: number;
 }
 
 /**
  * Interactive Christmas Candle Lighting ceremony card.
- * Guests can light a virtual candle to share in the traditional HKBP Christmas candle-lighting spirit.
+ * Guests can light a virtual candle persisted in Supabase PostgreSQL.
  */
 export const VirtualCandleCard: React.FC<VirtualCandleCardProps> = ({
+  initialCount = 0,
   onNotify,
 }) => {
   const [isLit, setIsLit] = useState(false);
-  const [count, setCount] = useState(BASE_CANDLE_COUNT);
+  const [count, setCount] = useState<number>(initialCount);
+  const [isLighting, setIsLighting] = useState(false);
+
+  useEffect(() => {
+    setCount(initialCount);
+  }, [initialCount]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved === 'true') {
         setIsLit(true);
-        setCount(BASE_CANDLE_COUNT + 1);
       }
     }
+
+    let active = true;
+    fetch('/api/candles', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<CandleApiResponse>) : null))
+      .then((data) => {
+        if (active && data && typeof data.count === 'number') {
+          setCount(data.count);
+        }
+      })
+      .catch(() => {
+        // Keep initial server-rendered count if client refresh fails.
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleLightCandle = useCallback((): void => {
-    if (isLit) {
-      onNotify?.('Lilin Natal Anda sudah menyala. Terang Kristus senantiasa menyertai Anda!');
+  const handleLightCandle = useCallback(async (): Promise<void> => {
+    if (isLit || isLighting) {
+      if (isLit) {
+        onNotify?.('Lilin Natal Anda sudah menyala. Terang Kristus senantiasa menyertai Anda!');
+      }
       return;
     }
 
+    setIsLighting(true);
     setIsLit(true);
     setCount((prev) => prev + 1);
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(STORAGE_KEY, 'true');
     }
     onNotify?.('Puji Tuhan! Lilin Natal Anda telah dinyalakan. Terang Kristus menyinari kita semua.');
-  }, [isLit, onNotify]);
+
+    try {
+      const response = await fetch('/api/candles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (response.ok) {
+        const data = (await response.json()) as CandleApiResponse;
+        if (typeof data.count === 'number') {
+          setCount(data.count);
+        }
+      }
+    } catch {
+      // Optimistic increment remains visible if network drops momentarily.
+    } finally {
+      setIsLighting(false);
+    }
+  }, [isLighting, isLit, onNotify]);
 
   return (
     <div className="parchment-card relative mx-auto my-10 max-w-2xl overflow-hidden rounded-3xl border border-amber-300/80 p-6 text-center text-slate-900 shadow-sacred sm:p-8 lg:max-w-3xl">
@@ -143,7 +191,8 @@ export const VirtualCandleCard: React.FC<VirtualCandleCardProps> = ({
       {/* Button to light */}
       <button
         type="button"
-        onClick={handleLightCandle}
+        onClick={() => void handleLightCandle()}
+        disabled={isLighting}
         className={`inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold shadow-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 sm:text-base ${
           isLit
             ? 'border border-amber-400/80 bg-amber-100/90 text-amber-900'

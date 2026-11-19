@@ -3,11 +3,14 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Code2, Heart, MessageSquareHeart, Sparkles, X } from 'lucide-react';
+import { natalConfig } from '@/data/natal-config';
+import { normalizeIndonesianPhone } from '@/lib/formatters';
 import { BethlehemStarMark } from './ChristmasDecorations';
 
 export interface DeveloperCreditModalProps {
   isOpen: boolean;
   churchName: string;
+  phoneNumber?: string;
   onClose: () => void;
 }
 
@@ -18,6 +21,7 @@ export interface DeveloperCreditModalProps {
 export const DeveloperCreditModal: React.FC<DeveloperCreditModalProps> = ({
   isOpen,
   churchName,
+  phoneNumber,
   onClose,
 }) => {
   if (!isOpen) {
@@ -30,7 +34,10 @@ export const DeveloperCreditModal: React.FC<DeveloperCreditModalProps> = ({
     'Saya ingin mengapresiasi website Undangan & Buku Tamu Digital Natal yang sangat indah, nyaman di mata, dan mudah digunakan. Terima kasih banyak atas karya dan pelayanan terbaiknya untuk gereja kita! Kiranya Tuhan Yesus senantiasa memberkati karya dan pelayanan rekan-rekan semua.',
   ].join('\n');
 
-  const waAppreciationUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(
+  const resolvedPhone = normalizeIndonesianPhone(
+    phoneNumber || natalConfig.donation.whatsapp.phoneNumber,
+  );
+  const waAppreciationUrl = `https://wa.me/${resolvedPhone}?text=${encodeURIComponent(
     appreciationMessage,
   )}`;
 

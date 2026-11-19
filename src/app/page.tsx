@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { natalConfig } from '@/data/natal-config';
+import { getCandleCount } from '@/lib/candles-store';
 import { sanitizeGuestName } from '@/lib/formatters';
 import { getWishes } from '@/lib/wishes-store';
 import { InvitationExperience } from '~features/invitation';
@@ -63,13 +64,17 @@ export default async function HomePage({
   searchParams,
 }: HomePageProps): Promise<React.JSX.Element> {
   const guestName = sanitizeGuestName(searchParams?.to);
-  const initialWishes = await getWishes();
+  const [initialWishes, initialCandleCount] = await Promise.all([
+    getWishes(),
+    getCandleCount(),
+  ]);
 
   return (
     <InvitationExperience
       config={natalConfig}
       guestName={guestName}
       initialWishes={initialWishes}
+      initialCandleCount={initialCandleCount}
     />
   );
 }
