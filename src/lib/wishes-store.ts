@@ -215,32 +215,28 @@ export async function addWish(
   if (storePath === DEFAULT_STORE_PATH) {
     const supabase = getSupabaseAdminClient() ?? getSupabaseClient();
     if (supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('wishes')
-          .insert({
-            name: input.name,
-            domisili: input.domisili,
-            attendance: input.attendance,
-            message: input.message,
-          })
-          .select(
-            'id, name, domisili, attendance, message, amin_count, love_count, created_at',
-          )
-          .single();
+      const { data, error } = await supabase
+        .from('wishes')
+        .insert({
+          name: input.name,
+          domisili: input.domisili,
+          attendance: input.attendance,
+          message: input.message,
+        })
+        .select(
+          'id, name, domisili, attendance, message, amin_count, love_count, created_at',
+        )
+        .single();
 
-        if (!error && data) {
-          const newEntry = mapDbRowToWish(data as DbWishRow);
-          memoryCache = null;
-          return newEntry;
-        }
-
-        if (error) {
-          console.warn('[wishes-store] Supabase addWish error:', error.message);
-        }
-      } catch (err) {
-        console.warn('[wishes-store] Supabase insert failed:', err);
+      if (!error && data) {
+        const newEntry = mapDbRowToWish(data as DbWishRow);
+        memoryCache = null;
+        return newEntry;
       }
+
+      const errMessage = error?.message ?? 'Unknown Supabase insert error';
+      console.error('[wishes-store] Supabase addWish error:', errMessage);
+      throw new Error('Gagal menyimpan ucapan ke database Supabase.');
     }
   }
 
@@ -291,34 +287,91 @@ export async function incrementWishReaction(
   }
 
   if (storePath === DEFAULT_STORE_PATH) {
-    const supabase = getSupabaseAdminClient() ?? getSupabaseClient();
+    const adminSupabase = getSupabaseAdminClient();
+    const supabase = adminSupabase ?? getSupabaseClient();
     if (supabase) {
       if (!UUID_REGEX.test(cleanId)) {
         return null;
       }
 
-      try {
-        const { data, error } = await supabase.rpc('increment_wish_reaction', {
-          p_wish_id: cleanId,
-          p_reaction_type: reactionType,
-        });
+      const { data, error } = await supabase.rpc('increment_wish_reaction', {
+        p_wish_id: cleanId,
+        p_reaction_type: reactionType,
+      });
 
-        if (!error) {
-          const row = Array.isArray(data) ? data[0] : data;
-          if (!row) {
-            return null;
-          }
-          memoryCache = null;
-          return mapDbRowToWish(row as DbWishRow);
+      if (!error) {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row) {
+          return null;
+        }
+        memoryCache = null;
+        return mapDbRowToWish(row as DbWishRow);
+      }
+
+      console.warn(
+        '[wishes-store] Supabase increment_wish_reaction RPC error:',
+        error.message,
+      );
+
+      // If RPC is not yet created or schema cache is stale, fall back to direct
+      // service_role table update in Supabase rather than faking success in RAM.
+      if (adminSupabase) {
+        const { data: currentRow, error: selectError } = await adminSupabase
+          .from('wishes')
+          .select(
+            'id, name, domisili, attendance, message, amin_count, love_count, created_at',
+          )
+          .eq('id', cleanId)
+          .maybeSingle();
+
+        if (selectError) {
+          console.error(
+            '[wishes-store] Supabase select fallback error:',
+            selectError.message,
+          );
+          throw new Error('Gagal membaca data ucapan dari Supabase.');
         }
 
-        console.warn(
-          '[wishes-store] Supabase increment_wish_reaction RPC error:',
-          error.message,
+        if (!currentRow) {
+          return null;
+        }
+
+        const typedRow = currentRow as DbWishRow;
+        const nextAmin =
+          (typeof typedRow.amin_count === 'number' ? typedRow.amin_count : 0) +
+          (reactionType === 'amin' ? 1 : 0);
+        const nextLove =
+          (typeof typedRow.love_count === 'number' ? typedRow.love_count : 0) +
+          (reactionType === 'love' ? 1 : 0);
+
+        const updatePayload =
+          reactionType === 'amin'
+            ? { amin_count: nextAmin }
+            : { love_count: nextLove };
+
+        const { data: updatedRow, error: updateError } = await adminSupabase
+          .from('wishes')
+          .update(updatePayload)
+          .eq('id', cleanId)
+          .select(
+            'id, name, domisili, attendance, message, amin_count, love_count, created_at',
+          )
+          .single();
+
+        if (!updateError && updatedRow) {
+          memoryCache = null;
+          return mapDbRowToWish(updatedRow as DbWishRow);
+        }
+
+        console.error(
+          '[wishes-store] Supabase update fallback error:',
+          updateError?.message,
         );
-      } catch (err) {
-        console.warn('[wishes-store] Supabase incrementWishReaction failed:', err);
       }
+
+      throw new Error(
+        'Gagal menyimpan reaksi ke database Supabase. Pastikan fungsi increment_wish_reaction atau SUPABASE_SERVICE_ROLE_KEY sudah aktif.',
+      );
     }
   }
 

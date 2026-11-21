@@ -273,7 +273,7 @@ export const WishesSection: React.FC<WishesSectionProps> = ({
           {visibleWishes.length > 0 ? (
             <>
               {visibleWishes.map((wish) => (
-                <WishCard key={wish.id} wish={wish} />
+                <WishCard key={wish.id} wish={wish} onNotify={onNotify} />
               ))}
 
               {remainingCount > 0 && (

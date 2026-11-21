@@ -46,12 +46,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
-    return NextResponse.json({ wish: updatedWish }, { status: 200 });
+    return NextResponse.json(
+      { wish: updatedWish },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (err) {
     console.error('[POST /api/wishes/reactions] Failed to record reaction:', err);
     return NextResponse.json(
       { error: 'Gagal menyimpan reaksi ucapan.' },
-      { status: 500 },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 }

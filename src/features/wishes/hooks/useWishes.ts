@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { WishEntry } from '~types/natal';
 import {
   wishesApi,
@@ -26,6 +26,10 @@ export function useWishes(
   const [wishes, setWishes] = useState<WishEntry[]>(initialWishes);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  useEffect(() => {
+    setWishes(initialWishes);
+  }, [initialWishes]);
 
   const stats = useMemo<WishStatsSummary>(() => {
     let hadirCount = 0;
