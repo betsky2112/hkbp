@@ -184,14 +184,6 @@ export const natalConfig: NatalConfig = {
                 accountHolder: 'Harda Pangihutan Sianipar',
                 accentColor: 'amber',
             },
-            {
-                id: 'tiara',
-                bankName: 'E-Wallet / Konfirmasi Transaksi',
-                shortCode: 'DANA / WA',
-                accountNumber: '082276342584',
-                accountHolder: 'Tiara Sondang Sianipar',
-                accentColor: 'teal',
-            },
         ],
         qris: {
             enabled: false,
@@ -202,7 +194,7 @@ export const natalConfig: NatalConfig = {
         },
         whatsapp: {
             treasurerName: 'Tiara Sondang Sianipar',
-            phoneNumber: '082276342584',
+            phoneNumber: '087775560518',
             suggestedAmounts: [50000, 100000, 250000, 500000],
         },
     },

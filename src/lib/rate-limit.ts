@@ -150,6 +150,7 @@ export function createRateLimitErrorResponse(
 const globalForRateLimits = globalThis as typeof globalThis & {
   __nhkbpWishesLimiter?: MemorySlidingWindowRateLimiter;
   __nhkbpCandlesLimiter?: MemorySlidingWindowRateLimiter;
+  __nhkbpDonationsLimiter?: MemorySlidingWindowRateLimiter;
 };
 
 export function getWishesRateLimiter(): MemorySlidingWindowRateLimiter {
@@ -172,4 +173,15 @@ export function getCandlesRateLimiter(): MemorySlidingWindowRateLimiter {
       });
   }
   return globalForRateLimits.__nhkbpCandlesLimiter;
+}
+
+export function getDonationsRateLimiter(): MemorySlidingWindowRateLimiter {
+  if (!globalForRateLimits.__nhkbpDonationsLimiter) {
+    globalForRateLimits.__nhkbpDonationsLimiter =
+      new MemorySlidingWindowRateLimiter({
+        limit: 5,
+        windowMs: 60_000,
+      });
+  }
+  return globalForRateLimits.__nhkbpDonationsLimiter;
 }

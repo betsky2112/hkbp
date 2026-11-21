@@ -73,6 +73,8 @@ export interface WhatsAppConfirmationParams {
   amount?: number | null;
   bankName?: string | null;
   note?: string | null;
+  confirmationCode?: string | null;
+  proofUploaded?: boolean;
 }
 
 /**
@@ -88,13 +90,22 @@ export function buildWhatsAppConfirmationUrl(params: WhatsAppConfirmationParams)
   const bankClause = params.bankName?.trim()
     ? ` melalui ${params.bankName.trim()}`
     : '';
+  const codeClause = params.confirmationCode?.trim()
+    ? `\nKode Konfirmasi: #${params.confirmationCode.trim().replace(/^#/, '')}`
+    : '';
   const noteClause = params.note?.trim()
     ? `\nCatatan/Doa: ${params.note.trim()}`
     : '';
+  const closingClause = params.proofUploaded
+    ? 'Bukti transfer sudah saya unggah melalui website undangan. Mohon berkenan dicek di Portal Panitia. Tuhan memberkati pelayanan Panitia!'
+    : 'Berikut saya lampirkan bukti transfernya. Tuhan memberkati pelayanan Panitia!';
+  const actionVerb = params.proofUploaded
+    ? 'telah mengunggah bukti transfer sumbangan Natal'
+    : 'ingin mengonfirmasi sumbangan Natal';
 
   const message =
-    `Horas, saya ${nameText} ingin mengonfirmasi sumbangan Natal untuk Naposobulung sebesar ${amountText}${bankClause}.` +
-    `${noteClause}\n\nBerikut saya lampirkan bukti transfernya. Tuhan memberkati pelayanan Panitia!`;
+    `Horas, saya ${nameText} ${actionVerb} untuk Naposobulung sebesar ${amountText}${bankClause}.` +
+    `${codeClause}${noteClause}\n\n${closingClause}`;
 
   return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
 }

@@ -2,6 +2,8 @@ export { CommitteeSection } from './components/CommitteeSection';
 export { CommitteeCoreCard } from './components/CommitteeCoreCard';
 export { CommitteeAccordion } from './components/CommitteeAccordion';
 export { PanitiaPinGate } from './components/PanitiaPinGate';
+export { PanitiaDonationsPanel } from './components/PanitiaDonationsPanel';
 export { PanitiaLinkGenerator } from './components/PanitiaLinkGenerator';
 export { panitiaAuthApi } from './api/panitiaAuthApi';
+export { panitiaDonationsApi } from './api/panitiaDonationsApi';
 export { panitiaGuestsApi } from './api/panitiaGuestsApi';

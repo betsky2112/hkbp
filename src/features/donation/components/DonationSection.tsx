@@ -128,6 +128,7 @@ export const DonationSection: React.FC<DonationSectionProps> = ({
           guestName={guestName}
           selectedBankId={selectedBankId}
           onSelectBank={setSelectedBankId}
+          onNotify={onNotify}
         />
       </div>
     </section>

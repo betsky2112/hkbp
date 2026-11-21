@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 
 export const PANITIA_SESSION_COOKIE_NAME = 'nhkbp_panitia_session';
 export const PANITIA_SESSION_TTL_SECONDS = 10 * 60 * 60; // 10 hours
@@ -235,4 +235,17 @@ export function clearPanitiaSessionCookie(response: NextResponse): void {
     path: '/',
     maxAge: 0,
   });
+}
+
+/**
+ * Standard 401 Unauthorized JSON response with `Cache-Control: no-store` for protected /api/panitia/* routes.
+ */
+export function createPanitiaUnauthorizedResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      error:
+        'Akses ditolak. Sesi panitia tidak valid atau telah berakhir, silakan masuk kembali.',
+    },
+    { status: 401, headers: { 'Cache-Control': 'no-store' } },
+  );
 }

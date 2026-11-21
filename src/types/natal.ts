@@ -136,6 +136,31 @@ export interface InvitedGuestEntry {
   createdAt: string;
 }
 
+export type DonationVerificationStatus = 'pending' | 'verified' | 'rejected';
+
+export interface DonationConfirmationEntry {
+  id: string;
+  confirmationCode: string;
+  donorName: string;
+  amount: number;
+  bankId: string;
+  bankName: string;
+  note: string;
+  proofPath: string;
+  proofSignedUrl?: string | null;
+  status: DonationVerificationStatus;
+  createdAt: string;
+}
+
+export interface DonationSummaryStats {
+  totalCount: number;
+  pendingCount: number;
+  verifiedCount: number;
+  rejectedCount: number;
+  verifiedAmount: number;
+  pendingAmount: number;
+}
+
 export interface NatalConfig {
   site: SiteConfig;
   event: EventScheduleConfig;

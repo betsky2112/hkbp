@@ -13,6 +13,7 @@ import {
   LogOut,
   MessageSquareShare,
   Plus,
+  Receipt,
   Search,
   Share2,
   Sparkles,
@@ -20,6 +21,9 @@ import {
   Users,
 } from 'lucide-react';
 import type {
+  DonationConfirmationEntry,
+  DonationSummaryStats,
+  DonationVerificationStatus,
   EventScheduleConfig,
   InvitedGuestEntry,
   SiteConfig,
@@ -31,10 +35,12 @@ import {
   UlosDivider,
 } from '~components/ui';
 import { panitiaAuthApi } from '../api/panitiaAuthApi';
+import { panitiaDonationsApi } from '../api/panitiaDonationsApi';
 import {
   panitiaGuestsApi,
   PanitiaUnauthorizedError,
 } from '../api/panitiaGuestsApi';
+import { PanitiaDonationsPanel } from './PanitiaDonationsPanel';
 import { PanitiaPinGate } from './PanitiaPinGate';
 
 export interface PanitiaLinkGeneratorProps {
@@ -107,6 +113,20 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
   const [isLoadingGuests, setIsLoadingGuests] = useState(false);
   const [isSavingGuests, setIsSavingGuests] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'guests' | 'donations'>('guests');
+  const [donations, setDonations] = useState<DonationConfirmationEntry[]>([]);
+  const [donationStats, setDonationStats] = useState<DonationSummaryStats>({
+    totalCount: 0,
+    pendingCount: 0,
+    verifiedCount: 0,
+    rejectedCount: 0,
+    verifiedAmount: 0,
+    pendingAmount: 0,
+  });
+  const [isLoadingDonations, setIsLoadingDonations] = useState(false);
+  const [mutatingDonationId, setMutatingDonationId] = useState<string | null>(
+    null,
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -170,6 +190,7 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
     await panitiaAuthApi.logout().catch(() => undefined);
     setIsUnlocked(false);
     setSavedGuests([]);
+    setDonations([]);
   }, []);
 
   const handleApiFailure = useCallback(
@@ -177,6 +198,7 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
       if (err instanceof PanitiaUnauthorizedError) {
         setIsUnlocked(false);
         setSavedGuests([]);
+        setDonations([]);
         notify('Sesi panitia telah berakhir. Silakan masukkan PIN kembali.');
         return;
       }
@@ -185,6 +207,19 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
     },
     [notify],
   );
+
+  const loadDonations = useCallback(async (): Promise<void> => {
+    setIsLoadingDonations(true);
+    try {
+      const res = await panitiaDonationsApi.list();
+      setDonations(res.donations);
+      setDonationStats(res.stats);
+    } catch (err) {
+      handleApiFailure(err, 'Gagal memuat daftar konfirmasi sumbangan.');
+    } finally {
+      setIsLoadingDonations(false);
+    }
+  }, [handleApiFailure]);
 
   useEffect(() => {
     if (!isUnlocked) {
@@ -214,10 +249,52 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
         }
       });
 
+    void loadDonations();
+
     return () => {
       active = false;
     };
-  }, [handleApiFailure, isUnlocked]);
+  }, [handleApiFailure, isUnlocked, loadDonations]);
+
+  const handleUpdateDonationStatus = useCallback(
+    async (id: string, status: DonationVerificationStatus): Promise<void> => {
+      setMutatingDonationId(id);
+      try {
+        const res = await panitiaDonationsApi.updateStatus(id, status);
+        setDonations(res.donations);
+        setDonationStats(res.stats);
+        const label =
+          status === 'verified'
+            ? 'diverifikasi'
+            : status === 'rejected'
+              ? 'ditandai ditolak'
+              : 'dikembalikan ke menunggu';
+        notify(`Konfirmasi transfer berhasil ${label}.`);
+      } catch (err) {
+        handleApiFailure(err, 'Gagal memperbarui status konfirmasi.');
+      } finally {
+        setMutatingDonationId(null);
+      }
+    },
+    [handleApiFailure, notify],
+  );
+
+  const handleDeleteDonation = useCallback(
+    async (id: string, donorName: string, code: string): Promise<void> => {
+      setMutatingDonationId(id);
+      try {
+        const res = await panitiaDonationsApi.remove(id);
+        setDonations(res.donations);
+        setDonationStats(res.stats);
+        notify(`Konfirmasi #${code} (${donorName}) dihapus.`);
+      } catch (err) {
+        handleApiFailure(err, 'Gagal menghapus konfirmasi sumbangan.');
+      } finally {
+        setMutatingDonationId(null);
+      }
+    },
+    [handleApiFailure, notify],
+  );
 
   const handleSaveSingleGuest = useCallback(async (): Promise<void> => {
     const clean = sanitizeGuestName(recipientInput);
@@ -425,7 +502,61 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
+      <main className="mx-auto max-w-3xl px-4 pt-6 sm:px-6">
+        {/* Portal Navigation Tabs */}
+        <div
+          role="tablist"
+          aria-label="Menu Portal Panitia"
+          className="mb-6 grid grid-cols-2 gap-2 rounded-2xl border border-amber-300/75 bg-white p-1.5 shadow-sm"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'guests'}
+            onClick={() => setActiveTab('guests')}
+            className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm ${
+              activeTab === 'guests'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            <span>Distribusi Undangan</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'donations'}
+            onClick={() => setActiveTab('donations')}
+            className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm ${
+              activeTab === 'donations'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Receipt className="h-4 w-4" />
+            <span>Bukti Transfer</span>
+            {donationStats.pendingCount > 0 && (
+              <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-slate-950">
+                {donationStats.pendingCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeTab === 'donations' ? (
+          <PanitiaDonationsPanel
+            donations={donations}
+            stats={donationStats}
+            isLoading={isLoadingDonations}
+            mutatingId={mutatingDonationId}
+            onRefresh={loadDonations}
+            onUpdateStatus={handleUpdateDonationStatus}
+            onDelete={handleDeleteDonation}
+          />
+        ) : (
+          <>
         {/* Card 1: Single Guest Generator */}
         <section className="parchment-card relative overflow-hidden rounded-3xl border border-amber-300/80 p-6 shadow-sacred sm:p-8">
           <div
@@ -769,6 +900,8 @@ export const PanitiaLinkGenerator: React.FC<PanitiaLinkGeneratorProps> = ({
             )}
           </div>
         </section>
+          </>
+        )}
       </main>
 
       <ToastBanner message={toastMessage} />
