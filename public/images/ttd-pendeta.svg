@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100" fill="none">
-  <path d="M24 68 C32 22, 62 12, 74 26 C84 38, 48 66, 68 72 C88 78, 104 34, 122 36 C138 38, 120 68, 138 68 C154 68, 166 36, 180 38 C194 40, 182 62, 212 50" stroke="#0F172A" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M54 22 L66 16 M34 80 C95 72, 160 72, 214 78" stroke="#0F172A" stroke-width="1.7" stroke-linecap="round" opacity="0.8" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 296 178" fill="none">
+  <path d="M 67 8 C 68 48, 70 112, 74 173" stroke="#0F172A" stroke-width="4.0" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 67 8 C 77 35, 90 56, 106 68 C 79 77, 45 87, 9 98" stroke="#0F172A" stroke-width="4.0" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 102 44 C 104 71, 107 98, 111 124" stroke="#0F172A" stroke-width="4.0" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 116 80 C 117 64, 119 52, 121 52 C 123 52, 125 87, 127 101 C 131 81, 134 52, 137 52 C 139 52, 141 87, 143 101 C 146 80, 149 49, 152 49 C 154 49, 154 88, 155 103 C 158 81, 162 53, 164 53 C 166 53, 167 82, 169 96 C 172 79, 175 56, 178 56 C 180 56, 181 74, 185 80 C 190 85, 196 78, 200 70 C 202 74, 206 77, 213 74 C 224 70, 238 56, 239 46 C 240 41, 234 40, 228 45 C 220 52, 216 65, 221 73 C 226 81, 240 78, 255 75 C 264 73, 267 77, 264 84 C 261 93, 255 104, 251 113 C 264 106, 279 98, 293 90" stroke="#0F172A" stroke-width="4.0" stroke-linecap="round" stroke-linejoin="round" />
 </svg>
