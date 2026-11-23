@@ -120,7 +120,7 @@ export const natalConfig: NatalConfig = {
             role: 'Paniroi Remaja',
             name: 'cSt. A Br. Saragih',
             titleNote: 'Pembina Remaja HKBP Sei Rampah',
-            signatureImage: '/images/ttd-paniroi.svg',
+            signatureImage: '/images/ttd-paniroi-remaja.svg',
         },
         paniroiNaposo: {
             role: 'Paniroi Naposo',

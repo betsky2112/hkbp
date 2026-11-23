@@ -8,6 +8,8 @@ export interface CalendarEventParams {
   isoStartDate: string;
   /** Duration in hours, defaults to 2.5 */
   durationHours?: number;
+  /** Optional deterministic ISO timestamp for DTSTAMP; defaults to isoStartDate to keep SSR/CSR output identical. */
+  dtStampIso?: string;
 }
 
 function formatIsoToUtcString(date: Date): string {
@@ -48,7 +50,9 @@ export function buildIcsCalendarDataUri(params: CalendarEventParams): string {
 
   const startUtc = formatIsoToUtcString(startDate);
   const endUtc = formatIsoToUtcString(endDate);
-  const nowUtc = formatIsoToUtcString(new Date());
+  const dtStampUtc = params.dtStampIso
+    ? formatIsoToUtcString(new Date(params.dtStampIso))
+    : startUtc;
 
   const cleanDescription = params.description.replace(/\r?\n/g, '\\n');
   const cleanTitle = params.title.replace(/[,;]/g, ' ');
@@ -61,7 +65,7 @@ export function buildIcsCalendarDataUri(params: CalendarEventParams): string {
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:natal-${startDate.getTime()}@hkbpseirampah.org`,
-    `DTSTAMP:${nowUtc}`,
+    `DTSTAMP:${dtStampUtc}`,
     `DTSTART:${startUtc}`,
     `DTEND:${endUtc}`,
     `SUMMARY:${cleanTitle}`,
