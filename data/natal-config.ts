@@ -99,7 +99,6 @@ export const natalConfig: NatalConfig = {
         topHeading: 'Hormat Kami,',
         topSubheading: 'Panitia Pelaksana & BPH Naposobulung HKBP Sei Rampah',
         middleHeading: 'Mengetahui & Mengesahkan,',
-        stampImage: '/images/stempel-panitia.svg',
         ketuaBph: {
             role: 'Ketua BPH Naposo',
             name: 'Gabriel Tampubolon',

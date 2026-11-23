@@ -65,7 +65,7 @@ export interface EndorsementConfig {
   topHeading: string;
   topSubheading: string;
   middleHeading: string;
-  stampImage: string;
+  stampImage?: string;
   ketuaBph?: Signatory;
   ketua: Signatory;
   sekretaris: Signatory;

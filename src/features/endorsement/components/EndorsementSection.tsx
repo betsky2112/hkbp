@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import { ShieldCheck } from 'lucide-react';
 import type { EndorsementConfig } from '~types/natal';
 import { SignatureBlock } from './SignatureBlock';
@@ -75,20 +74,6 @@ export const EndorsementSection: React.FC<EndorsementSectionProps> = ({
               <rect x="84" y="16" width="32" height="208" rx="4" />
               <rect x="28" y="68" width="144" height="32" rx="4" />
             </svg>
-          </div>
-
-          {/* Semi-transparent Official Stamp */}
-          <div
-            className="pointer-events-none absolute left-1/2 top-[56%] z-10 -translate-x-1/2 -translate-y-1/2 select-none opacity-60 mix-blend-multiply sm:top-[58%]"
-            aria-hidden="true"
-          >
-            <Image
-              src={endorsement.stampImage}
-              alt="Stempel Resmi Panitia Natal Naposobulung HKBP"
-              width={136}
-              height={136}
-              className="h-24 w-24 object-contain sm:h-32 sm:w-32"
-            />
           </div>
 
           <div className="relative z-20 px-1 sm:px-2">
