@@ -82,7 +82,7 @@ export const natalConfig: NatalConfig = {
             {
                 id: 'konsumsi',
                 name: 'Seksi Konsumsi',
-                coordinator: 'Despi Simanungkalit',
+                coordinator: 'Desfi Simanungkalit',
                 members: [],
             },
             {
