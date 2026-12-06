@@ -70,7 +70,7 @@ export const natalConfig: NatalConfig = {
             {
                 id: 'dana',
                 name: 'Seksi Dana',
-                coordinator: 'Tiara Simatupang',
+                coordinator: 'Tiara Sondang Sianipar',
                 members: [],
             },
             {
