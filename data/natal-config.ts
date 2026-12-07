@@ -193,7 +193,7 @@ export const natalConfig: NatalConfig = {
         },
         whatsapp: {
             treasurerName: 'Tiara Sondang Sianipar',
-            phoneNumber: '087775560518',
+            phoneNumber: '082276342584',
             suggestedAmounts: [50000, 100000, 250000, 500000],
         },
     },
