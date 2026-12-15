@@ -23,10 +23,17 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
 
-# runtime wishes data
+# Vercel
+.vercel
+
+# runtime fallback data
 /data/wishes.json
+/data/candles.json
+/data/guests.json
 
 # typescript
 *.tsbuildinfo
